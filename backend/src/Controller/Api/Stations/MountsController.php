@@ -6,8 +6,11 @@ namespace App\Controller\Api\Stations;
 
 use App\Controller\Api\Traits\CanSearchResults;
 use App\Controller\Api\Traits\CanSortResults;
+use App\Entity\Interfaces\EntityGroupsInterface;
 use App\Entity\Repository\StationMountRepository;
 use App\Entity\StationMount;
+use App\Enums\GlobalPermissions;
+use App\Enums\StationPermissions;
 use App\Exception\ValidationException;
 use App\Http\Response;
 use App\Http\Router;
@@ -17,6 +20,7 @@ use App\Radio\Adapters;
 use App\Service\Flow\UploadedFile;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -219,7 +223,11 @@ final class MountsController extends AbstractStationApiCrudController
             );
         }
 
-        $record = parent::createRecord($request, $data);
+        $record = $this->editRecord(
+            $data,
+            null,
+            $this->getContext($request)
+        );
 
         if (!empty($data['intro_file'])) {
             $station = $request->getStation();
@@ -235,5 +243,33 @@ final class MountsController extends AbstractStationApiCrudController
         parent::deleteRecord($record);
 
         $this->mountRepo->destroy($record);
+    }
+
+    protected function getContext(ServerRequest $request): array
+    {
+        $context = [
+            AbstractNormalizer::GROUPS => [
+                EntityGroupsInterface::GROUP_ID,
+                EntityGroupsInterface::GROUP_GENERAL,
+            ],
+        ];
+
+        $acl = $request->getAcl();
+        $station = $request->getStation();
+
+        if (
+            $acl->isAllowed(
+                StationPermissions::Broadcasting,
+                $station
+            )
+        ) {
+            $context[AbstractNormalizer::GROUPS][] = EntityGroupsInterface::GROUP_BROADCAST_MANAGER;
+        }
+
+        if ($acl->isAllowed(GlobalPermissions::Stations)) {
+            $context[AbstractNormalizer::GROUPS][] = EntityGroupsInterface::GROUP_ALL;
+        }
+
+        return $context;
     }
 }

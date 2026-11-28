@@ -11,6 +11,10 @@ release channel, you can take advantage of these new features and fixes.
 
 - DJ/Streamer usernames cannot have slashes in them.
 
+- Only users who also have the "Manage Broadcasting" permission for a station can set a custom Mount Point listen URL or
+  custom frontend configuration for a Mount Point. Other aspects of a Mount Point can still be managed by users with the
+  "Manage Mount Points" permission.
+
 ## Bug Fixes
 
 - Fixed media actions on a file or folder also affecting files and folders with similar names, e.g. `Show_A` also

@@ -30,12 +30,12 @@
 </template>
 
 <script setup lang="ts">
-import {toRefs} from "@vueuse/core";
-import {storeToRefs} from "pinia";
-import {computed, toRef, useTemplateRef} from "vue";
+import { toRefs } from "@vueuse/core";
+import { storeToRefs } from "pinia";
+import { computed, toRef, useTemplateRef } from "vue";
 import ModalForm from "~/components/Common/ModalForm.vue";
 import Tabs from "~/components/Common/Tabs.vue";
-import {useNotify} from "~/components/Common/Toasts/useNotify.ts";
+import { useNotify } from "~/components/Common/Toasts/useNotify.ts";
 import MountFormAdvanced from "~/components/Stations/Mounts/Form/Advanced.vue";
 import MountFormAutoDj from "~/components/Stations/Mounts/Form/AutoDj.vue";
 import MountFormBasicInfo from "~/components/Stations/Mounts/Form/BasicInfo.vue";
@@ -45,12 +45,16 @@ import {
     useStationsMountsForm,
 } from "~/components/Stations/Mounts/Form/form.ts";
 import MountFormIntro from "~/components/Stations/Mounts/Form/Intro.vue";
+import { StationPermissions } from "~/entities/ApiInterfaces.ts";
 import mergeExisting from "~/functions/mergeExisting";
-import {BaseEditModalEmits, BaseEditModalProps, useBaseEditModal,} from "~/functions/useBaseEditModal";
-import {useStationData} from "~/functions/useStationQuery.ts";
-import {useTranslate} from "~/vendor/gettext";
-import {useUserAllowedForStation} from "~/functions/useUserallowedForStation.ts";
-import {StationPermissions} from "~/entities/ApiInterfaces.ts";
+import {
+    BaseEditModalEmits,
+    BaseEditModalProps,
+    useBaseEditModal,
+} from "~/functions/useBaseEditModal";
+import { useStationData } from "~/functions/useStationQuery.ts";
+import { useUserAllowedForStation } from "~/functions/useUserallowedForStation.ts";
+import { useTranslate } from "~/vendor/gettext";
 
 const props = defineProps<
     BaseEditModalProps & {
@@ -71,7 +75,7 @@ const formStore = useStationsMountsForm();
 const { form, record, r$ } = storeToRefs(formStore);
 const { $reset: resetForm } = formStore;
 
-const {userAllowedForStation} = useUserAllowedForStation();
+const { userAllowedForStation } = useUserAllowedForStation();
 const userCanManageBroadcasting = userAllowedForStation(
     StationPermissions.Broadcasting,
 );

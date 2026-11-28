@@ -223,11 +223,7 @@ final class MountsController extends AbstractStationApiCrudController
             );
         }
 
-        $record = $this->editRecord(
-            $data,
-            null,
-            $this->getContext($request)
-        );
+        $record = parent::createRecord($request, $data);
 
         if (!empty($data['intro_file'])) {
             $station = $request->getStation();
@@ -238,10 +234,18 @@ final class MountsController extends AbstractStationApiCrudController
         return $record;
     }
 
+    protected function editRecord(?array $data, ?object $record = null, array $context = []): object
+    {
+        // Prevent the intro_path property from being written, only read.
+        if ($data !== null) {
+            unset($data['intro_path']);
+        }
+
+        return parent::editRecord($data, $record, $context);
+    }
+
     protected function deleteRecord(object $record): void
     {
-        parent::deleteRecord($record);
-
         $this->mountRepo->destroy($record);
     }
 

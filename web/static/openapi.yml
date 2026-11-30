@@ -8824,6 +8824,8 @@ components:
       required:
         - backendRunning
         - frontendRunning
+        - stationHasStarted
+        - stationNeedsRestart
       properties:
         backendRunning:
           type: boolean
@@ -8831,6 +8833,14 @@ components:
         frontendRunning:
           type: boolean
           example: true
+        stationHasStarted:
+          description: 'Whether the station has been started since it was created or last disabled.'
+          type: boolean
+          example: true
+        stationNeedsRestart:
+          description: 'Whether the station has pending changes that require a restart.'
+          type: boolean
+          example: false
       type: object
     Api_StationStreamer:
       required:

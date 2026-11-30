@@ -1625,6 +1625,16 @@ export interface ApiStationServiceStatus {
     backendRunning: boolean;
     /** @example true */
     frontendRunning: boolean;
+    /**
+     * Whether the station has been started since it was created or last disabled.
+     * @example true
+     */
+    stationHasStarted: boolean;
+    /**
+     * Whether the station has pending changes that require a restart.
+     * @example false
+     */
+    stationNeedsRestart: boolean;
 }
 
 export interface ApiStationStreamer {

@@ -435,7 +435,8 @@ final class QueueBuilder implements EventSubscriberInterface
         }
 
         $isFullCycleMember = $selectedStationPlaylistGroup->play_full_cycle
-            && $selectedStationPlaylistGroup->supportsPlayFullCycle();
+            && $selectedStationPlaylistGroup->supportsPlayFullCycle()
+            && !$selectedPlaylist->backendMerge();
 
         $isRequestsMember = $selectedPlaylist->source === PlaylistSources::Requests;
 

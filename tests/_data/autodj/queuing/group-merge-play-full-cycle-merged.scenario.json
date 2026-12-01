@@ -1,0 +1,73 @@
+{
+  "description": "A sequential group with the 'merge' backend option whose members are merged song playlists (A with 3 tracks, B with 2), both with play_full_cycle=true. A merged member queues its whole cycle in a single play, so every block contains each member's full cycle exactly once (A then B) instead of repeating the first member's block until the block iteration cap is reached.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "merged-full-cycle-members-play-once-per-block",
+      "now": "2018-01-15T12:00:00+00:00",
+      "expect_sequence": [
+        {
+          "distinct": true,
+          "entries": [
+            {
+              "playlist_ref": "a",
+              "media_ref": "a1",
+              "playlist_chain_refs": [
+                "grp",
+                "a"
+              ]
+            },
+            {
+              "playlist_ref": "a",
+              "media_ref": "a2"
+            },
+            {
+              "playlist_ref": "a",
+              "media_ref": "a3"
+            },
+            {
+              "playlist_ref": "b",
+              "media_ref": "b1",
+              "playlist_chain_refs": [
+                "grp",
+                "b"
+              ]
+            },
+            {
+              "playlist_ref": "b",
+              "media_ref": "b2"
+            }
+          ]
+        },
+        {
+          "distinct": true,
+          "entries": [
+            {
+              "playlist_ref": "a",
+              "media_ref": "a1"
+            },
+            {
+              "playlist_ref": "a",
+              "media_ref": "a2"
+            },
+            {
+              "playlist_ref": "a",
+              "media_ref": "a3"
+            },
+            {
+              "playlist_ref": "b",
+              "media_ref": "b1"
+            },
+            {
+              "playlist_ref": "b",
+              "media_ref": "b2"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

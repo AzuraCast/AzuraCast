@@ -2,7 +2,7 @@
 set -e
 set -x
 
-export SUPERCRONIC_VERSION=0.2.51
+export SUPERCRONIC_VERSION=0.2.52
 
 # Per-architecture LS installs
 ARCHITECTURE=amd64

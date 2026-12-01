@@ -718,7 +718,7 @@ const buildTree = (
 
 const fetchAndBuildPlaylists = async (): Promise<void> => {
     const { data } = await axios.get(props.listUrl, {
-        params: { rowCount: -1 },
+        params: { internal: true, rowCount: -1 },
     });
 
     const items: StationPlaylistEnriched[] =

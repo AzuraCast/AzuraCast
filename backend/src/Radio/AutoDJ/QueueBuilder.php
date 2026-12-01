@@ -434,9 +434,7 @@ final class QueueBuilder implements EventSubscriberInterface
             return null;
         }
 
-        $isFullCycleMember = $selectedStationPlaylistGroup->play_full_cycle
-            && $selectedStationPlaylistGroup->supportsPlayFullCycle()
-            && !$selectedPlaylist->backendMerge();
+        $isFullCycleMember = $selectedStationPlaylistGroup->play_full_cycle;
 
         $isRequestsMember = $selectedPlaylist->source === PlaylistSources::Requests;
 
@@ -1287,7 +1285,7 @@ final class QueueBuilder implements EventSubscriberInterface
 
         $slot->played(
             $expectedPlayTime->getTimestamp(),
-            keepQueued: $slot->play_full_cycle && $slot->supportsPlayFullCycle()
+            keepQueued: $slot->play_full_cycle
         );
         $this->em->persist($slot);
 

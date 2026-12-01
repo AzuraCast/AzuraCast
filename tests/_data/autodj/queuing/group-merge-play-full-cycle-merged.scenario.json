@@ -1,5 +1,5 @@
 {
-  "description": "A sequential group with the 'merge' backend option whose members are merged song playlists (A with 3 tracks, B with 2), both with play_full_cycle=true. A merged member queues its whole cycle in a single play, so every block contains each member's full cycle exactly once (A then B) instead of repeating the first member's block until the block iteration cap is reached.",
+  "description": "A sequential group with the 'merge' backend option whose members are merged song playlists (A with 3 tracks, B with 2), both with play_full_cycle=true, which merged playlists don't support since they play their whole cycle at once. Every block contains each member's full cycle exactly once (A then B) instead of repeating the first member's block until the block iteration cap is reached.",
   "modes": [
     "in_memory",
     "integration"

@@ -35,6 +35,7 @@ export type StationPlaylistGroupMemberEnriched =
     Required<StationPlaylistGroup> & {
         source: string;
         order: string;
+        backend_options?: string[];
         num_songs: number;
         is_enabled: boolean;
         playlists: StationPlaylistGroup[];

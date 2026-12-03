@@ -78,7 +78,7 @@ final class BuildQueue extends Event
         }
 
         if (!is_array($nextSongs)) {
-            if ($this->lastPlayedSongId === $nextSongs->song_id) {
+            if ($this->isRepeatOfLastSong($nextSongs)) {
                 return false;
             }
 
@@ -100,5 +100,13 @@ final class BuildQueue extends Event
         return !empty($this->nextSongs)
             ? implode(', ', array_map('strval', $this->nextSongs))
             : 'No Song';
+    }
+
+    /**
+     * Remote URL items share the playlist name as their song, so only media items count as repeats.
+     */
+    private function isRepeatOfLastSong(StationQueue $nextSong): bool
+    {
+        return $nextSong->media !== null && $this->lastPlayedSongId === $nextSong->song_id;
     }
 }

@@ -23,12 +23,13 @@ use App\Entity\StationPlaylistGroup;
 use App\Entity\StationPlaylistMedia;
 use App\Entity\StationQueue;
 use App\Event\Radio\BuildQueue;
-use App\Radio\PlaylistParser;
-use App\Utilities\UserUrlFilter;
+use App\Exception\RemoteUrlUnavailableException;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlayDuration;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistEntry;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistEntryProvider;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistPause;
 use DateTimeImmutable;
 use Doctrine\Common\Collections\Collection;
-use GuzzleHttp\Client;
-use Psr\SimpleCache\CacheInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -44,13 +45,13 @@ final class QueueBuilder implements EventSubscriberInterface
     public function __construct(
         private readonly Scheduler $scheduler,
         private readonly DuplicatePrevention $duplicatePrevention,
-        private readonly CacheInterface $cache,
         private readonly StationPlaylistRepository $spRepo,
         private readonly StationPlaylistMediaRepository $spmRepo,
         private readonly StationRequestRepository $requestRepo,
         private readonly StationQueueRepository $queueRepo,
-        private readonly UserUrlFilter $userUrlFilter,
-        private readonly Client $httpClient
+        private readonly RemotePlaylistEntryProvider $remotePlaylistEntryProvider,
+        private readonly RemotePlaylistPause $remotePlaylistPause,
+        private readonly RemotePlayDuration $remotePlayDuration
     ) {
     }
 
@@ -766,11 +767,7 @@ final class QueueBuilder implements EventSubscriberInterface
         $playlistChainSnapshot = $this->snapshotPlaylistChain($playlistChain);
 
         $selectedTracksResult = match ($playlist->source) {
-            PlaylistSources::RemoteUrl => $this->getSongFromRemotePlaylist(
-                $playlist,
-                $event->getExpectedPlayTime(),
-                $playlistChainSnapshot
-            ),
+            PlaylistSources::RemoteUrl => $this->playSongFromRemotePlaylist($event, $playlist),
 
             PlaylistSources::Playlists => $this->playSongFromPlaylistGroup(
                 $event,
@@ -972,88 +969,96 @@ final class QueueBuilder implements EventSubscriberInterface
         return $stationQueueEntry;
     }
 
-    /**
-     * @param ?list<string> $playlistChainSnapshot Name snapshot of the group chain this playlist was reached through
-     */
-    private function getSongFromRemotePlaylist(
-        StationPlaylist $playlist,
-        DateTimeImmutable $expectedPlayTime,
-        ?array $playlistChainSnapshot = null
+    private function playSongFromRemotePlaylist(
+        BuildQueue $event,
+        StationPlaylist $playlist
     ): ?StationQueue {
-        $mediaToPlay = $this->getMediaFromRemoteUrl($playlist);
-
-        if (is_array($mediaToPlay)) {
-            [$mediaUri, $mediaDuration] = $mediaToPlay;
-
-            $playlist->played_at = $expectedPlayTime;
-            $this->em->persist($playlist);
-
-            $stationQueueEntry = new StationQueue(
-                $playlist->station,
-                Song::createFromText('Remote Playlist URL')
-            );
-
-            $stationQueueEntry->playlist = $playlist;
-            $stationQueueEntry->playlist_chain = $playlistChainSnapshot;
-            $stationQueueEntry->autodj_custom_uri = $mediaUri;
-            $stationQueueEntry->duration = $mediaDuration;
-
-            $this->em->persist($stationQueueEntry);
-
-            return $stationQueueEntry;
+        if (!$this->canQueueRemotePlaylist($event, $playlist)) {
+            return null;
         }
 
-        return null;
+        $entry = $this->getNextRemoteEntry($playlist);
+        if ($entry === null) {
+            return null;
+        }
+
+        $expectedPlayTime = $event->getExpectedPlayTime();
+
+        $stationQueueEntry = new StationQueue(
+            $playlist->station,
+            Song::createFromText($playlist->name)
+        );
+        $stationQueueEntry->playlist = $playlist;
+        $stationQueueEntry->autodj_custom_uri = $entry->url;
+        $stationQueueEntry->duration = $this->remotePlayDuration->forQueueing(
+            $playlist,
+            $expectedPlayTime,
+            $entry->duration
+        );
+
+        $this->em->persist($stationQueueEntry);
+
+        $playlist->played_at = $expectedPlayTime;
+        $this->em->persist($playlist);
+
+        return $stationQueueEntry;
     }
 
-    /**
-     * Returns either an array containing the URL of a remote stream and the duration,
-     * an array with a media id and the duration or null if no media has been found.
-     *
-     * @return array{string|null, int}|null
-     */
-    private function getMediaFromRemoteUrl(StationPlaylist $playlist): ?array
+    private function canQueueRemotePlaylist(
+        BuildQueue $event,
+        StationPlaylist $playlist
+    ): bool {
+        $logContext = [
+            'playlist_id' => $playlist->id,
+        ];
+
+        if ($this->remotePlaylistPause->isActive($playlist)) {
+            $this->logger->debug('Remote URL playlist is paused after a failure or a skip.', $logContext);
+            return false;
+        }
+
+        if (!$this->remotePlayDuration->hasMinimumPlayTimeAt($playlist, $event->getExpectedPlayTime())) {
+            $this->logger->debug('Too little of the schedule block is left to play the remote URL.', $logContext);
+            return false;
+        }
+
+        if ($this->isInterruptingRemotePlaylistStillPlaying($event, $playlist)) {
+            $this->logger->debug('Interrupting remote URL playlist is still playing.', $logContext);
+            return false;
+        }
+
+        return true;
+    }
+
+    private function isInterruptingRemotePlaylistStillPlaying(BuildQueue $event, StationPlaylist $playlist): bool
     {
-        $remoteType = $playlist->remote_type ?? PlaylistRemoteTypes::Stream;
-
-        // Handle a raw stream URL of possibly indeterminate length.
-        if (PlaylistRemoteTypes::Stream === $remoteType) {
-            // Annotate a hard-coded "duration" parameter to avoid infinite play for scheduled playlists.
-            $duration = $this->scheduler->getPlaylistScheduleDuration($playlist);
-            return [$playlist->remote_url, $duration];
+        if (!$event->isInterrupting()) {
+            return false;
         }
 
-        // Handle a remote playlist containing songs or streams.
-        $queueCacheKey = 'playlist_queue.' . $playlist->id;
-
-        $mediaQueue = $this->cache->get($queueCacheKey);
-        if (empty($mediaQueue)) {
-            $mediaQueue = [];
-
-            $playlistRemoteUrl = $this->userUrlFilter->filterSensitiveUserUrl(
-                $playlist->remote_url,
-                'Playlist Remote URL'
-            );
-
-            $httpResponse = $this->httpClient->get($playlistRemoteUrl);
-
-            $playlistRaw = $httpResponse->getBody()->getContents();
-            if (!empty($playlistRaw)) {
-                $mediaQueue = PlaylistParser::getSongs($playlistRaw);
-            }
+        $currentSong = $event->getStation()->current_song;
+        if ($currentSong === null || $currentSong->playlist_id !== $playlist->id) {
+            return false;
         }
 
-        $mediaId = null;
-        if (!empty($mediaQueue)) {
-            $mediaId = array_shift($mediaQueue);
+        $playEndTimestamp = $currentSong->timestamp_start->getTimestamp() + (int) ($currentSong->duration ?? 0);
+
+        return $event->getExpectedPlayTime()->getTimestamp() < $playEndTimestamp;
+    }
+
+    private function getNextRemoteEntry(StationPlaylist $playlist): ?RemotePlaylistEntry
+    {
+        if ($playlist->remote_type !== PlaylistRemoteTypes::Playlist) {
+            return new RemotePlaylistEntry((string) $playlist->remote_url);
         }
 
-        // Save the modified cache, sans the now-missing entry.
-        $this->cache->set($queueCacheKey, $mediaQueue, 6000);
+        try {
+            return $this->remotePlaylistEntryProvider->consumeNextEntry($playlist);
+        } catch (RemoteUrlUnavailableException $exception) {
+            $this->remotePlaylistPause->pauseAfterFailure($playlist, $exception->getMessage());
 
-        return ($mediaId)
-            ? [$mediaId, 0]
-            : null;
+            return null;
+        }
     }
 
     /**

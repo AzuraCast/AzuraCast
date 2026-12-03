@@ -48,6 +48,31 @@ export const isValidHexColor = createRule({
     },
 });
 
+const hasUrlHost = (value: string): boolean => {
+    try {
+        return new URL(value).hostname !== "";
+    } catch {
+        return false;
+    }
+};
+
+// Must match StationPlaylist::REMOTE_URL_PATTERN and the `remote:` protocol in azuracast.liq.
+const remoteUrlPattern = /^https?:\/\/[A-Za-z0-9._~:/?#[\]@!$&()*+,;=%-]+$/;
+
+export const isValidRemoteUrl = createRule({
+    validator: (value: Maybe<string>) => {
+        if (!isFilled(value)) {
+            return true;
+        }
+
+        return remoteUrlPattern.test(value) && hasUrlHost(value);
+    },
+    message: () => {
+        const { $gettext } = useTranslate();
+        return $gettext("The remote URL must be a valid http or https URL.");
+    },
+});
+
 export const { useRegle: useAppRegle } = defineRegleConfig({
     rules: () => {
         const { $gettext } = useTranslate();
@@ -119,6 +144,7 @@ export const { useRegle: useAppRegle } = defineRegleConfig({
             url: withMessage(url, $gettext("This field must be a valid URL.")),
             isValidPassword,
             isValidHexColor,
+            isValidRemoteUrl,
         };
     },
     modifiers: {

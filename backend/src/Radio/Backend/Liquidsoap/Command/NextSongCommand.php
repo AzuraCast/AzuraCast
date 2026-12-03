@@ -19,8 +19,11 @@ final class NextSongCommand extends AbstractCommand
         bool $asAutoDj = false,
         array $payload = []
     ): array {
+        $event = $this->annotations->annotateNextSong($station, $asAutoDj);
+
         return [
-            'uri' => $this->annotations->annotateNextSong($station, $asAutoDj),
+            'uri' => $event->buildAnnotations(),
+            'is_remote' => $event->getQueue()?->is_remote === true,
         ];
     }
 }

@@ -126,76 +126,7 @@
                     />
                 </div>
 
-                <form-fieldset v-show="form.type === 'default'">
-                    <template #label>
-                        {{ $gettext('General Rotation') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-select
-                            id="form_edit_weight"
-                            class="col-md-12"
-                            :field="r$.weight"
-                            :options="weightOptions"
-                            :label="$gettext('Playlist Weight')"
-                            :description="$gettext('Playlists with larger number weights (i.e. 25) play more frequently than playlists with smaller number weights (i.e. 1).')"
-                        />
-                    </div>
-                </form-fieldset>
-
-                <form-fieldset v-show="form.type === 'once_per_x_songs'">
-                    <template #label>
-                        {{ $gettext('Once per x Songs') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-field
-                            id="form_edit_play_per_songs"
-                            class="col-md-12"
-                            :field="r$.play_per_songs"
-                            input-type="number"
-                            :input-attrs="{min: '0', max: '150'}"
-                            :label="$gettext('Number of Songs Between Plays')"
-                            :description="$gettext('This playlist will play every $x songs, where $x is specified here.')"
-                        />
-                    </div>
-                </form-fieldset>
-
-                <form-fieldset v-show="form.type === 'once_per_x_minutes'">
-                    <template #label>
-                        {{ $gettext('Once per x Minutes') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-field
-                            id="form_edit_play_per_minutes"
-                            class="col-md-12"
-                            :field="r$.play_per_minutes"
-                            input-type="number"
-                            :input-attrs="{min: '0', max: '360'}"
-                            :label="$gettext('Number of Minutes Between Plays')"
-                            :description="$gettext('This playlist will play every $x minutes, where $x is specified here.')"
-                        />
-                    </div>
-                </form-fieldset>
-
-                <form-fieldset v-show="form.type === 'once_per_hour'">
-                    <template #label>
-                        {{ $gettext('Once per Hour') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-field
-                            id="form_edit_play_per_hour_minute"
-                            class="col-md-12"
-                            :field="r$.play_per_hour_minute"
-                            input-type="number"
-                            :input-attrs="{min: '0', max: '59'}"
-                            :label="$gettext('Minute of Hour to Play')"
-                            :description="$gettext('Specify the minute of every hour that this playlist should play.')"
-                        />
-                    </div>
-                </form-fieldset>
+                <playlist-rotation-fieldsets />
             </div>
         </section>
 
@@ -249,81 +180,12 @@
                     />
                 </div>
 
-                <form-fieldset v-show="form.type === 'default'">
-                    <template #label>
-                        {{ $gettext('General Rotation') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-select
-                            id="form_edit_weight"
-                            class="col-md-12"
-                            :field="r$.weight"
-                            :options="weightOptions"
-                            :label="$gettext('Playlist Weight')"
-                            :description="$gettext('Playlists with larger number weights (i.e. 25) play more frequently than playlists with smaller number weights (i.e. 1).')"
-                        />
-                    </div>
-                </form-fieldset>
-
-                <form-fieldset v-show="form.type === 'once_per_x_songs'">
-                    <template #label>
-                        {{ $gettext('Once per x Songs') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-field
-                            id="form_edit_play_per_songs"
-                            class="col-md-12"
-                            :field="r$.play_per_songs"
-                            input-type="number"
-                            :input-attrs="{min: '0', max: '150'}"
-                            :label="$gettext('Number of Songs Between Plays')"
-                            :description="$gettext('This playlist will play every $x songs, where $x is specified here.')"
-                        />
-                    </div>
-                </form-fieldset>
-
-                <form-fieldset v-show="form.type === 'once_per_x_minutes'">
-                    <template #label>
-                        {{ $gettext('Once per x Minutes') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-field
-                            id="form_edit_play_per_minutes"
-                            class="col-md-12"
-                            :field="r$.play_per_minutes"
-                            input-type="number"
-                            :input-attrs="{min: '0', max: '360'}"
-                            :label="$gettext('Number of Minutes Between Plays')"
-                            :description="$gettext('This playlist will play every $x minutes, where $x is specified here.')"
-                        />
-                    </div>
-                </form-fieldset>
-
-                <form-fieldset v-show="form.type === 'once_per_hour'">
-                    <template #label>
-                        {{ $gettext('Once per Hour') }}
-                    </template>
-
-                    <div class="row g-3">
-                        <form-group-field
-                            id="form_edit_play_per_hour_minute"
-                            class="col-md-12"
-                            :field="r$.play_per_hour_minute"
-                            input-type="number"
-                            :input-attrs="{min: '0', max: '59'}"
-                            :label="$gettext('Minute of Hour to Play')"
-                            :description="$gettext('Specify the minute of every hour that this playlist should play.')"
-                        />
-                    </div>
-                </form-fieldset>
+                <playlist-rotation-fieldsets />
             </div>
         </section>
 
         <section
-            v-if="form.source === 'remote_url'"
+            v-if="form.source === PlaylistSources.RemoteUrl"
             class="card mb-3"
             role="region"
         >
@@ -334,7 +196,7 @@
             </div>
 
             <div class="card-body">
-                <div class="row g-3">
+                <div class="row g-3 mb-3">
                     <form-group-field
                         id="form_edit_remote_url"
                         class="col-md-6"
@@ -353,15 +215,43 @@
                     />
 
                     <form-group-field
-                        id="form_edit_remote_buffer"
+                        id="form_edit_remote_play_minutes"
                         class="col-md-6"
-                        :field="r$.remote_buffer"
+                        :field="r$.remote_play_minutes"
                         input-type="number"
-                        :input-attrs="{ min: 0, max: 120 }"
-                        :label="$gettext('Remote Playback Buffer (Seconds)')"
-                        :description="$gettext('The length of playback time that Liquidsoap should buffer when playing this remote playlist. Shorter times may lead to intermittent playback on unstable connections.')"
+                        :input-attrs="{ min: '1', max: '1440' }"
+                        :label="$gettext('Play Length (Minutes)')"
+                        :description="$gettext('How long the remote URL plays for. A scheduled General Rotation playlist plays until its scheduled time ends.')"
                     />
+
+                    <form-group-multi-check
+                        id="edit_form_type"
+                        class="col-md-6"
+                        :field="r$.type"
+                        :options="typeOptions"
+                        stacked
+                        radio
+                        :label="$gettext('Playlist Type')"
+                    >
+                        <template #description>
+                            <a
+                                href="/docs/user-guide/playlists/#advanced-playlists"
+                                target="_blank"
+                            >
+                                {{ $gettext('Learn about Advanced Playlists') }}
+                            </a>
+                        </template>
+                    </form-group-multi-check>
                 </div>
+
+                <div
+                    v-if="remoteConnectionNote !== null"
+                    class="alert alert-info"
+                >
+                    {{ remoteConnectionNote }}
+                </div>
+
+                <playlist-rotation-fieldsets />
             </div>
         </section>
         <section
@@ -386,21 +276,27 @@
 </template>
 
 <script setup lang="ts">
-import { map, range } from "es-toolkit/compat";
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import Tab from "~/components/Common/Tab.vue";
-import FormFieldset from "~/components/Form/FormFieldset.vue";
 import FormGroupCheckbox from "~/components/Form/FormGroupCheckbox.vue";
 import FormGroupField from "~/components/Form/FormGroupField.vue";
 import FormGroupMultiCheck from "~/components/Form/FormGroupMultiCheck.vue";
-import FormGroupSelect from "~/components/Form/FormGroupSelect.vue";
 import { useStationsPlaylistsForm } from "~/components/Stations/Playlists/Form/form.ts";
+import PlaylistRotationFieldsets from "~/components/Stations/Playlists/Form/PlaylistRotationFieldsets.vue";
 import { usePlaylistOptions } from "~/components/Stations/Playlists/playlistOptions.ts";
+import {
+    PlaylistRemoteTypes,
+    PlaylistSources,
+    PlaylistTypes,
+} from "~/entities/ApiInterfaces.ts";
 import { useFormTabClass } from "~/functions/useFormTabClass.ts";
+import { useStationData } from "~/functions/useStationQuery.ts";
 import { useTranslate } from "~/vendor/gettext";
 
 const { r$, form } = storeToRefs(useStationsPlaylistsForm());
+
+const stationData = useStationData();
 
 const tabClass = useFormTabClass(computed(() => r$.value.$groups.basicInfoTab));
 
@@ -408,25 +304,34 @@ const { $gettext } = useTranslate();
 
 const { sourceOptions, typeOptions, orderOptions } = usePlaylistOptions();
 
+const remoteConnectionNote = computed(() => {
+    if (form.value.type === PlaylistTypes.Advanced) {
+        return $gettext(
+            "Liquidsoap keeps an Advanced remote URL connected while your custom code does not play it.",
+        );
+    }
+
+    if (stationData.value.useManualAutoDj) {
+        return $gettext(
+            "This station uses Manual AutoDJ mode. Liquidsoap only connects to a scheduled remote URL or one set to Once per Hour while it plays. With any other type it stays connected between plays and may start with a few seconds of old audio.",
+        );
+    }
+
+    return null;
+});
+
 const remoteTypeOptions = [
     {
-        value: "stream",
+        value: PlaylistRemoteTypes.Stream,
         text: $gettext("Icecast/Shoutcast Stream URL"),
     },
     {
-        value: "playlist",
+        value: PlaylistRemoteTypes.Playlist,
         text: $gettext("Playlist (M3U/PLS) URL"),
     },
     {
-        value: "other",
+        value: PlaylistRemoteTypes.Other,
         text: $gettext("Other Remote URL (File, HLS, etc.)"),
     },
 ];
-
-const weightOptions = map(range(1, 26), (val) => {
-    return {
-        value: val,
-        text: String(val),
-    };
-});
 </script>

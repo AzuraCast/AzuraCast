@@ -128,9 +128,6 @@
                                 <template v-if="!item.is_enabled">
                                     {{ $gettext('Disabled') }}
                                 </template>
-                                <template v-else-if="item.source === 'remote_url'">
-                                    {{ $gettext('Remote URL') }}
-                                </template>
                                 <template v-else-if="item.type === 'default'">
                                     {{ $gettext('General Rotation') }}<br>
                                     {{ $gettext('Weight') }}: {{ item.weight }}
@@ -161,6 +158,17 @@
                                 </template>
                                 <template v-else>
                                     {{ $gettext('Custom') }}
+                                </template>
+                                <template
+                                    v-if="item.is_enabled && item.source === PlaylistSources.RemoteUrl && item.schedule_items.length === 0"
+                                >
+                                    <br>
+                                    {{
+                                        $gettext(
+                                            'Play Length: %{minutes} Minutes',
+                                            {minutes: item.remote_play_minutes}
+                                        )
+                                    }}
                                 </template>
                             </template>
                             <template #cell(num_entries)="row">
@@ -281,6 +289,14 @@
                                         @click="doModify(item.links.reshuffle)"
                                     >
                                         {{ $gettext('Reshuffle') }}
+                                    </button>
+                                    <button
+                                        v-if="item.links.reload"
+                                        type="button"
+                                        class="btn btn-sm btn-secondary"
+                                        @click="doModify(item.links.reload)"
+                                    >
+                                        {{ $gettext('Reload') }}
                                     </button>
                                     <button
                                         v-if="item.links.import"
@@ -416,6 +432,7 @@ import QueueModal from "~/components/Stations/Playlists/QueueModal.vue";
 import ReorderModal from "~/components/Stations/Playlists/ReorderModal.vue";
 import {
     PlaylistGroupAllowedRequests,
+    PlaylistSources,
     StationPlaylistGroup,
 } from "~/entities/ApiInterfaces.ts";
 import { QueryKeys, queryKeyWithStation } from "~/entities/Queries.ts";

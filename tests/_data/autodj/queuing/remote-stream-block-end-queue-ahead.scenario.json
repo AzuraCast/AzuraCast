@@ -1,0 +1,27 @@
+{
+  "description": "A remote stream picked shortly before its block ends only plays the rest of the block. With less than a minute of the block left, it is skipped and the songs playlist plays.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "tail-of-block-is-skipped",
+      "now": "2018-01-15T12:58:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 120,
+          "custom_uri": "http://example.com/stream.mp3"
+        },
+        {
+          "now": "2018-01-15T12:59:30+00:00",
+          "mode": "exact",
+          "playlist_ref": "filler",
+          "media_ref": "m1"
+        }
+      ]
+    }
+  ]
+}

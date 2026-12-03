@@ -421,7 +421,7 @@ final class InMemoryEntityHydrator
         $playlist->description = Types::stringOrNull($config['description'] ?? null);
 
         $playlist->source = PlaylistSources::from(Types::string($config['source'] ?? PlaylistSources::Songs->value));
-        if (in_array($playlist->source, [PlaylistSources::Songs, PlaylistSources::Playlists], true)) {
+        if ($playlist->source !== PlaylistSources::Requests) {
             $playlist->type = PlaylistTypes::from(Types::string($config['type'] ?? PlaylistTypes::Standard->value));
         }
 
@@ -449,7 +449,9 @@ final class InMemoryEntityHydrator
         $playlist->remote_type = PlaylistRemoteTypes::tryFrom(
             Types::string($config['remote_type'] ?? null)
         ) ?? $playlist->remote_type;
-        $playlist->remote_buffer = Types::int($config['remote_buffer'] ?? $playlist->remote_buffer);
+        $playlist->remote_play_minutes = Types::int(
+            $config['remote_play_minutes'] ?? $playlist->remote_play_minutes
+        );
 
         return $playlist;
     }

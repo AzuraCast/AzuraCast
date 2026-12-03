@@ -19,6 +19,7 @@ use OpenApi\Attributes as OA;
 use Stringable;
 use Symfony\Component\Serializer\Attribute as Serializer;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[
     OA\Schema(type: "object"),
@@ -37,7 +38,10 @@ final class StationPlaylist implements
     use Traits\TruncateStrings;
 
     public const int DEFAULT_WEIGHT = 3;
-    public const int DEFAULT_REMOTE_BUFFER = 20;
+    public const int DEFAULT_REMOTE_PLAY_MINUTES = 15;
+
+    /** Must match the URL check of the `remote:` protocol in azuracast.liq. */
+    public const string REMOTE_URL_PATTERN = '/^https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&()*+,;=%]+\z/';
 
     public const string OPTION_INTERRUPT_OTHER_SONGS = 'interrupt';
     public const string OPTION_PLAY_SINGLE_TRACK = 'single_track';
@@ -90,7 +94,7 @@ final class StationPlaylist implements
         set {
             $this->source = $value;
 
-            if (PlaylistSources::RemoteUrl === $value || PlaylistSources::Requests === $value) {
+            if ($value === PlaylistSources::Requests) {
                 $this->type = PlaylistTypes::Standard;
             }
         }
@@ -103,10 +107,50 @@ final class StationPlaylist implements
     public PlaylistOrders $order;
 
     #[
-        OA\Property(example: "https://remote-url.example.com/stream.mp3"),
-        ORM\Column(length: 255, nullable: true)
+        OA\Property(
+            description: "The http(s) URL of the remote stream, playlist or file. Required when the source is a remote URL.",
+            example: "https://remote-url.example.com/stream.mp3"
+        ),
+        ORM\Column(length: 255, nullable: true),
+        Assert\Length(max: 255)
     ]
     public ?string $remote_url = null;
+
+    #[Assert\Callback]
+    public function hasValidRemoteUrl(ExecutionContextInterface $context): void
+    {
+        if ($this->source !== PlaylistSources::RemoteUrl) {
+            return;
+        }
+
+        if ($this->remote_url === null || !self::isValidRemoteUrl($this->remote_url)) {
+            $context->buildViolation(__('The remote URL must be a valid http or https URL.'))
+                ->atPath('remote_url')
+                ->addViolation();
+        }
+    }
+
+    #[Assert\Callback]
+    public function isRemoteUrlNotInGroup(ExecutionContextInterface $context): void
+    {
+        // Support for remote URL playlists to be implemented in groups
+        if ($this->source === PlaylistSources::RemoteUrl && !$this->playlist_groups->isEmpty()) {
+            $context->buildViolation(__('A remote URL playlist cannot be a member of a playlist group.'))
+                ->atPath('source')
+                ->addViolation();
+        }
+    }
+
+    public static function isValidRemoteUrl(string $url): bool
+    {
+        if (preg_match(self::REMOTE_URL_PATTERN, $url) !== 1) {
+            return false;
+        }
+
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '';
+    }
 
     #[
         OA\Property(example: "stream"),
@@ -116,12 +160,13 @@ final class StationPlaylist implements
 
     #[
         OA\Property(
-            description: "The total time (in seconds) that Liquidsoap should buffer remote URL streams.",
-            example: 0
+            description: "How long (in minutes) the remote URL plays for. A scheduled General Rotation playlist plays until its scheduled time ends.",
+            example: 15
         ),
-        ORM\Column(name: 'remote_timeout', type: 'smallint')
+        ORM\Column(type: 'smallint', options: ['default' => self::DEFAULT_REMOTE_PLAY_MINUTES]),
+        Assert\Range(min: 1, max: 1440)
     ]
-    public int $remote_buffer = 0;
+    public int $remote_play_minutes = self::DEFAULT_REMOTE_PLAY_MINUTES;
 
     #[
         OA\Property(example: true),
@@ -351,8 +396,7 @@ final class StationPlaylist implements
             return $this->media_items->count() > 0;
         }
 
-        // Remote stream playlists aren't supported by the AzuraCast AutoDJ.
-        return PlaylistRemoteTypes::Playlist === $this->remote_type;
+        return $this->remote_url !== null && $this->remote_url !== '';
     }
 
     public function __clone()

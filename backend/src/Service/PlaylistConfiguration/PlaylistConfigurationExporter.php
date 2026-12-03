@@ -120,7 +120,7 @@ final class PlaylistConfigurationExporter
             backendOptions: $playlist->backend_options,
             remoteUrl: $playlist->remote_url,
             remoteType: $playlist->remote_type,
-            remoteBuffer: $playlist->remote_buffer,
+            remotePlayMinutes: $playlist->remote_play_minutes,
             description: $playlist->description,
             folders: [],
             media: [],

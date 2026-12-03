@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Sync\Task;
 
 use App\Entity\Station;
+use App\Entity\StationQueue;
 use App\Event\Radio\AnnotateNextSong;
+use App\Exception\RemoteUrlUnavailableException;
 use App\Radio\Adapters;
 use App\Radio\AutoDJ\Queue;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistPause;
 use App\Radio\Backend\Liquidsoap;
 use App\Radio\Enums\LiquidsoapQueues;
 use Monolog\LogRecord;
@@ -18,7 +21,8 @@ final class QueueInterruptingTracks extends AbstractTask
     public function __construct(
         private readonly Queue $queue,
         private readonly Adapters $adapters,
-        private readonly EventDispatcherInterface $eventDispatcher
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly RemotePlaylistPause $remotePlaylistPause
     ) {
     }
 
@@ -92,15 +96,34 @@ final class QueueInterruptingTracks extends AbstractTask
             return;
         }
 
-        foreach ($songsToPlay as $sq) {
-            $event = AnnotateNextSong::fromStationQueue($sq, true);
-            $this->eventDispatcher->dispatch($event);
-
-            $track = $event->buildAnnotations();
-
-            $this->logger->debug('Submitting request to AutoDJ.', ['track' => $track]);
-            $response = $backend->enqueue($station, LiquidsoapQueues::Interrupting, $track);
-            $this->logger->debug('AutoDJ request response', ['response' => $response]);
+        foreach ($songsToPlay as $stationQueue) {
+            try {
+                $this->submitInterruptingTrack($station, $backend, $stationQueue);
+            } catch (RemoteUrlUnavailableException $exception) {
+                $this->remotePlaylistPause->discardFailedRow($stationQueue, $exception->getMessage());
+            }
         }
+    }
+
+    /**
+     * @throws RemoteUrlUnavailableException
+     */
+    private function submitInterruptingTrack(
+        Station $station,
+        Liquidsoap $backend,
+        StationQueue $stationQueue
+    ): void {
+        $event = AnnotateNextSong::fromStationQueue($stationQueue, true);
+        $this->eventDispatcher->dispatch($event);
+
+        $track = $event->buildAnnotations();
+
+        $this->logger->debug('Submitting request to AutoDJ.', ['track' => $track]);
+
+        $response = ($stationQueue->is_remote)
+            ? $backend->enqueueRemote($station, LiquidsoapQueues::Interrupting, $track)
+            : $backend->enqueue($station, LiquidsoapQueues::Interrupting, $track);
+
+        $this->logger->debug('AutoDJ request response', ['response' => $response]);
     }
 }

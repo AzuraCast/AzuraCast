@@ -201,6 +201,20 @@ final class Liquidsoap extends AbstractLocalAdapter
     /**
      * @return string[]
      */
+    public function enqueueRemote(
+        Station $station,
+        LiquidsoapQueues $queue,
+        string $remoteUri
+    ): array {
+        return $this->command(
+            $station,
+            "{$queue->value}.push_remote {$remoteUri}"
+        );
+    }
+
+    /**
+     * @return string[]
+     */
     public function skip(Station $station): array
     {
         return $this->command(

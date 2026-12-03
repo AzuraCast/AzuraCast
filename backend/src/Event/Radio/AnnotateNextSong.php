@@ -29,6 +29,8 @@ final class AnnotateNextSong extends Event
         'request_id',
         'sq_id',
         'liq_amplify',
+        'liq_cue_out',
+        'liq_disable_autocue',
         'azuracast_autocue',
         'azuracast_cache_key',
         'autocue_cue_in',

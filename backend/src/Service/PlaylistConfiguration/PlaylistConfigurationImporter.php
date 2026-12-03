@@ -99,7 +99,7 @@ final class PlaylistConfigurationImporter
             $playlist->description = $entry->description;
 
             $playlist->source = $entry->source;
-            if (in_array($entry->source, [PlaylistSources::Songs, PlaylistSources::Playlists], true)) {
+            if ($entry->source !== PlaylistSources::Requests) {
                 $playlist->type = $entry->type;
             }
 
@@ -117,7 +117,7 @@ final class PlaylistConfigurationImporter
             $playlist->backend_options = $entry->backendOptions;
             $playlist->remote_url = $entry->remoteUrl;
             $playlist->remote_type = $entry->remoteType;
-            $playlist->remote_buffer = $entry->remoteBuffer;
+            $playlist->remote_play_minutes = $entry->remotePlayMinutes;
 
             $this->em->persist($playlist);
 
@@ -398,6 +398,15 @@ final class PlaylistConfigurationImporter
             if ($member === $container) {
                 $summary->warnings[] = sprintf(
                     'Playlist group "%s" cannot contain itself; skipping.',
+                    $container->name
+                );
+                continue;
+            }
+
+            if ($member->source === PlaylistSources::RemoteUrl) {
+                $summary->warnings[] = sprintf(
+                    'Remote URL playlist "%s" cannot be a member of "%s"; skipping.',
+                    $member->name,
                     $container->name
                 );
                 continue;

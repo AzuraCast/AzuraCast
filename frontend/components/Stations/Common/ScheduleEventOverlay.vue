@@ -88,7 +88,7 @@
 
                     <div class="d-flex flex-wrap gap-1">
                         <span
-                            v-if="showRotation"
+                            v-if="showOrder"
                             class="badge text-bg-secondary"
                         >
                             {{ getOrderLabel(details.order) }}
@@ -262,11 +262,19 @@ const headerCount = computed<number | null>(() => {
     return null;
 });
 
-const showRotation = computed<boolean>(
-    () =>
+const showOrder = computed<boolean>(() => {
+    return (
         playlistDetails.value?.source === PlaylistSources.Songs ||
-        playlistDetails.value?.source === PlaylistSources.Playlists,
-);
+        playlistDetails.value?.source === PlaylistSources.Playlists
+    );
+});
+
+const showRotation = computed<boolean>(() => {
+    return (
+        showOrder.value ||
+        playlistDetails.value?.source === PlaylistSources.RemoteUrl
+    );
+});
 
 const getOrderLabel = (order?: string): string => {
     switch (order) {

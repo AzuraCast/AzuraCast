@@ -12,6 +12,7 @@ use App\Entity\Api\NowPlaying\NowPlaying;
 use App\Entity\ApiGenerator\NowPlayingApiGenerator;
 use App\Entity\Repository\ListenerRepository;
 use App\Entity\Station;
+use App\Entity\StationRemote;
 use App\Environment;
 use App\Event\Radio\GenerateRawNowPlaying;
 use App\Http\RouterInterface;
@@ -20,11 +21,14 @@ use App\Nginx\HlsListeners;
 use App\Radio\Adapters;
 use App\Webhook\Enums\WebhookTriggers;
 use Exception;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\Utils;
 use NowPlaying\Result\Result;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\MessageBus;
+use Throwable;
 
 final class NowPlayingTask implements NowPlayingTaskInterface, EventSubscriberInterface
 {
@@ -143,10 +147,7 @@ final class NowPlayingTask implements NowPlayingTaskInterface, EventSubscriberIn
         // Loop through all remotes and update NP data accordingly.
         $remotePromises = [];
         foreach ($event->getRemotes() as $remote) {
-            $remotePromises[] = $event->getRemoteAdapter($remote)->getNowPlayingAsync(
-                $remote,
-                $event->includeClients()
-            );
+            $remotePromises[] = $this->getRemoteNowPlayingAsync($event, $remote);
         }
 
         $remotePromiseResults = Utils::settle($remotePromises)->wait();
@@ -225,5 +226,22 @@ final class NowPlayingTask implements NowPlayingTaskInterface, EventSubscriberIn
         $message->triggers = $triggers;
 
         $this->messageBus->dispatch($message);
+    }
+
+    private function getRemoteNowPlayingAsync(GenerateRawNowPlaying $event, StationRemote $remote): PromiseInterface
+    {
+        try {
+            $promise = $event->getRemoteAdapter($remote)->getNowPlayingAsync($remote, $event->includeClients());
+        } catch (Exception $exception) {
+            $promise = Create::rejectionFor($exception);
+        }
+
+        return $promise->otherwise(function (Throwable $exception) use ($remote): null {
+            $this->logger->error(
+                "NowPlaying error for remote relay \"{$remote->display_name}\": {$exception->getMessage()}"
+            );
+
+            return null;
+        });
     }
 }

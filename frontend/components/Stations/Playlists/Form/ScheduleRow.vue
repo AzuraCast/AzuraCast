@@ -90,7 +90,7 @@
                 />
 
                 <form-group-checkbox
-                    v-if="form.source !== PlaylistSources.Requests"
+                    v-if="form.source !== PlaylistSources.Requests && form.source !== PlaylistSources.RemoteUrl"
                     :id="'edit_form_loop_once_'+index"
                     class="col-md-6"
                     :field="r$.loop_once"

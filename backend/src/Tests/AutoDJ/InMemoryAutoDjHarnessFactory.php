@@ -17,16 +17,18 @@ use App\Radio\AutoDJ\DuplicatePrevention;
 use App\Radio\AutoDJ\PlaylistQueueResetter;
 use App\Radio\AutoDJ\QueueBuilder;
 use App\Radio\AutoDJ\RecentSongHistory;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlayDuration;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistEntryProvider;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistPause;
 use App\Radio\AutoDJ\Scheduler;
 use App\Tests\AutoDJ\Scenario\ScenarioRuntime;
-use App\Utilities\UserUrlFilter;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
-use GuzzleHttp\Client;
 use Mockery;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
-use Psr\SimpleCache\CacheInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
 
 /**
  * Needs DG\BypassFinals configured & enabled to mock repositories due to them being marked as final
@@ -63,20 +65,30 @@ final class InMemoryAutoDjHarnessFactory
         $scheduler->setEntityManager($entityManager);
         $scheduler->setLogger($logger);
 
-        $cache = Mockery::mock(CacheInterface::class);
-        $cache->allows('get')->andReturnNull();
-        $cache->allows('set')->andReturnTrue();
+        $cache = new Psr16Cache(new ArrayAdapter());
+
+        $remotePlayDuration = new RemotePlayDuration($scheduler);
+
+        $remotePlaylistPause = new RemotePlaylistPause($cache, $remotePlayDuration);
+        $remotePlaylistPause->setEntityManager($entityManager);
+        $remotePlaylistPause->setLogger($logger);
+
+        $remotePlaylistEntryProvider = new RemotePlaylistEntryProvider(
+            $cache,
+            FakeRemoteUrlResolver::create($runtime->remoteBodies)
+        );
+        $remotePlaylistEntryProvider->setLogger($logger);
 
         $queueBuilder = new QueueBuilder(
             $scheduler,
             $duplicatePrevention,
-            $cache,
             $spRepo,
             $spmRepo,
             $requestRepo,
             $queueRepo,
-            new UserUrlFilter(),
-            new Client()
+            $remotePlaylistEntryProvider,
+            $remotePlaylistPause,
+            $remotePlayDuration
         );
         $queueBuilder->setEntityManager($entityManager);
         $queueBuilder->setLogger($logger);

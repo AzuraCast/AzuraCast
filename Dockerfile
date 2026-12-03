@@ -13,7 +13,7 @@ FROM ghcr.io/azuracast/azuracast.com:builtin@sha256:f7c41278613d113375ca285ba85f
 #
 # Icecast-KH with AzuraCast customizations build step
 #
-FROM ghcr.io/azuracast/icecast-ac:2025-12-29 AS icecast
+FROM ghcr.io/azuracast/icecast-ac:2026-11-30 AS icecast
 
 #
 # PHP Extension Installer build step
@@ -38,7 +38,7 @@ COPY --from=icecast /usr/local/share/icecast /usr/local/share/icecast
 #
 # Final build image
 #
-FROM php:8.5.12-fpm-trixie AS pre-final
+FROM php:8.5.13-fpm-trixie AS pre-final
 
 ENV TZ="UTC" \
     LANGUAGE="en_US.UTF-8" \

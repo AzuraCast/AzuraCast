@@ -29,7 +29,7 @@ final class StationQueue implements
 
     public const int AUTODJ_CUSTOM_URI_MAX_LENGTH = 255;
 
-    #[ORM\ManyToOne(inversedBy: 'history')]
+    #[ORM\ManyToOne]
     #[ORM\JoinColumn(name: 'station_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     public readonly Station $station;
 

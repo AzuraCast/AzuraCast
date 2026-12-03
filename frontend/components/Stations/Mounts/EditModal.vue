@@ -22,6 +22,7 @@
                 :edit-intro-url="record.links.intro"
             />
             <mount-form-advanced
+                v-if="userCanManageBroadcasting"
                 :station-frontend-type="frontendType"
             />
         </tabs>
@@ -44,6 +45,7 @@ import {
     useStationsMountsForm,
 } from "~/components/Stations/Mounts/Form/form.ts";
 import MountFormIntro from "~/components/Stations/Mounts/Form/Intro.vue";
+import { StationPermissions } from "~/entities/ApiInterfaces.ts";
 import mergeExisting from "~/functions/mergeExisting";
 import {
     BaseEditModalEmits,
@@ -51,6 +53,7 @@ import {
     useBaseEditModal,
 } from "~/functions/useBaseEditModal";
 import { useStationData } from "~/functions/useStationQuery.ts";
+import { useUserAllowedForStation } from "~/functions/useUserallowedForStation.ts";
 import { useTranslate } from "~/vendor/gettext";
 
 const props = defineProps<
@@ -71,6 +74,11 @@ const { notifySuccess } = useNotify();
 const formStore = useStationsMountsForm();
 const { form, record, r$ } = storeToRefs(formStore);
 const { $reset: resetForm } = formStore;
+
+const { userAllowedForStation } = useUserAllowedForStation();
+const userCanManageBroadcasting = userAllowedForStation(
+    StationPermissions.Broadcasting,
+);
 
 const {
     loading,

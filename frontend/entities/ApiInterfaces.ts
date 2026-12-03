@@ -283,9 +283,8 @@ export interface ApiAdminDebugQueue {
         | "high_priority"
         | "normal_priority"
         | "low_priority"
-        | "search_index"
         | "media"
-        | "podcast_media";
+        | "backup";
     count: number;
     url: string;
 }
@@ -1319,6 +1318,11 @@ export interface ApiStationPlaylistParentGroup {
      * @example "My Group"
      */
     name: string;
+    /**
+     * Whether this group or any group it is nested in has "Avoid Duplicate Artists/Titles" enabled.
+     * @example true
+     */
+    avoids_duplicates: boolean;
 }
 
 export interface ApiStationPlaylistQueue {
@@ -1621,6 +1625,16 @@ export interface ApiStationServiceStatus {
     backendRunning: boolean;
     /** @example true */
     frontendRunning: boolean;
+    /**
+     * Whether the station has been started since it was created or last disabled.
+     * @example true
+     */
+    stationHasStarted: boolean;
+    /**
+     * Whether the station has pending changes that require a restart.
+     * @example false
+     */
+    stationNeedsRestart: boolean;
 }
 
 export interface ApiStationStreamer {
@@ -2912,7 +2926,7 @@ export type StorageLocation = HasAutoIncrementId & {
     /** The private key pass phrase for SFTP adapters */
     sftpPrivateKeyPassPhrase?: string | null;
     /** @example "120000" */
-    storageQuotaBytes?: any | null;
+    storageQuotaBytes?: any;
     /** @example "50 GB" */
     storageQuota?: string | null;
     /** @example "60000" */
@@ -2920,7 +2934,7 @@ export type StorageLocation = HasAutoIncrementId & {
     /** @example "1 GB" */
     storageUsed?: string;
     /** @example "120000" */
-    storageAvailableBytes?: any | null;
+    storageAvailableBytes?: any;
     /** @example "1 GB" */
     storageAvailable?: string;
 };

@@ -3,6 +3,7 @@
 $autoloader = require __DIR__.'/../vendor/autoload.php';
 $autoloader->addClassMap([
     'Functional\CestAbstract' => __DIR__ . '/Functional/CestAbstract.php',
+    'Functional\StationFilesCestAbstract' => __DIR__ . '/Functional/StationFilesCestAbstract.php',
 ]);
 
 // Strip "final" and "readonly" from these classes at test runtime so tests can mock them.

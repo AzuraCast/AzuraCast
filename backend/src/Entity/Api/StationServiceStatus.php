@@ -17,7 +17,17 @@ final readonly class StationServiceStatus
         #[OA\Property(example: true)]
         public bool $backendRunning,
         #[OA\Property(example: true)]
-        public bool $frontendRunning
+        public bool $frontendRunning,
+        #[OA\Property(
+            description: 'Whether the station has been started since it was created or last disabled.',
+            example: true
+        )]
+        public bool $stationHasStarted,
+        #[OA\Property(
+            description: 'Whether the station has pending changes that require a restart.',
+            example: false
+        )]
+        public bool $stationNeedsRestart
     ) {
     }
 }

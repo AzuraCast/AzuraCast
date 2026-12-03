@@ -2,7 +2,7 @@
 set -e
 set -x
 
-export CENTRIFUGO_VERSION=6.10.2
+export CENTRIFUGO_VERSION=6.10.4
 
 mkdir -p /tmp/centrifugo
 cd /tmp/centrifugo

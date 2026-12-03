@@ -7,6 +7,59 @@ release channel, you can take advantage of these new features and fixes.
 
 ## Code Quality/Technical Changes
 
+- Minor change to prevent newlines in annotations sent to Liquidsoap.
+
+- DJ/Streamer usernames cannot have slashes in them.
+
+- Only users who also have the "Manage Broadcasting" permission for a station can set a custom Mount Point listen URL or
+  custom frontend configuration for a Mount Point. Other aspects of a Mount Point can still be managed by users with the
+  "Manage Mount Points" permission.
+
+## Bug Fixes
+
+- Fixed media actions on a file or folder also affecting files and folders with similar names, e.g. `Show_A` also
+  matching `Show-A`, `show_a` or `Show_AB`:
+    - Deleting, renaming or moving a folder no longer changes similarly named folders or their playlist links.
+    - Assigning a folder to a playlist no longer adds the files of similarly named folders.
+    - Setting the playlists of a folder no longer removes the playlists of folders differing only in capitalization,
+      and links a playlist even if such a folder already has it.
+    - Uploading a file into a folder no longer adds it to the playlists of folders differing only in capitalization.
+    - Searching inside a folder no longer finds files in similarly named folders.
+    - Subfolders in the media manager no longer show the playlists of parent folders differing only in capitalization.
+    - Clearing the computed AutoCue values of files or folders no longer clears those of similarly named ones.
+    - The console commands to reprocess media, clear extra metadata or clear computed AutoCue values now only affect the
+      given file or folder.
+
+- Fixed a batch delete through the API removing a station's whole media folder when given an empty path or "/".
+
+- Fixed playing or downloading media files and backups failing with "404 Not Found" when their path contains special
+  characters like "%".
+
+---
+
+# AzuraCast 0.24.1 (Nov 19, 2026)
+
+## New Features/Changes
+
+- **Updated WebDJ**: We've updated to a new version of the library we use for our WebDJ feature. This feature lets you
+  run a simple radio broadcast directly from your browser. The new WebDJ offers substantial performance improvements and
+  runs without issue in all modern browsers.
+
+## Code Quality/Technical Changes
+
+- Updated the nginx webserver to 1.31.9, fixing several vulnerabilities.
+
+- Updated PHP to 8.5.13, fixing several vulnerabilities.
+
+- Improved security around annotated values sent to Liquidsoap.
+
+- Ensure users can only set playlists that belong to the station they're currently managing.
+
+- Users are required to have the "Manage Broadcasting" permission to edit parts of the station profile that control
+  broadcasting (backend, frontend, DJs and HLS tabs).
+
+- Logged in users can now only see stations that are public or that they have direct access to in public data sets.
+
 ## Bug Fixes
 
 - Fixed the media search & filters failing when a file is missing from the media storage.
@@ -18,6 +71,9 @@ release channel, you can take advantage of these new features and fixes.
     - Folder links of playlists are no longer removed while their media is still on record or the storage shows no
       files.
     - A failing media storage no longer stops the media and folder sync for other stations.
+
+- The "unassigned" special media query will now only show media assigned to no playlist on the current station, not any
+  station.
 
 ---
 

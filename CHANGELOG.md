@@ -5,7 +5,29 @@ release channel, you can take advantage of these new features and fixes.
 
 ## New Features/Changes
 
+- **Reworked Remote URL Playlists**: Remote URL playlists now play through the AutoDJ queue like any other playlist.
+  This fixes many long-standing problems with remote streams, M3U/PLS playlists and remote files.
+    - Scheduled remote URLs now start and end with their schedule block without needing a station restart.
+    - Long or endless remote streams no longer time out, they now start playing right away instead of being
+      downloaded in full first.
+    - The station now only connects to a remote URL while it plays instead of holding a listener slot on the remote
+      server all day.
+    - If a remote URL can't be reached or doesn't deliver audio, the station now plays its other playlists instead of
+      going silent.
+    - A skipped remote URL is not picked again until its schedule block ends.
+    - The new "Play Length" setting controls how long a remote URL plays each time it's picked in rotation. It
+      replaces the "Remote Playback Buffer" setting. Existing remote URL playlists are defaulted to a play length of 60 minutes.
+    - Remote URL playlists can now use the "Once per x Songs", "Once per x Minutes", "Once per Hour" and "Advanced"
+      playlist types.
+    - Remote M3U/PLS playlists now use the listed entry lengths and support relative entry paths.
+    - Added a "Reload" action to remote M3U/PLS playlists to reload the playlist file.
+    - Song history and Now Playing show the playlist of remote URL items.
+
 ## Code Quality/Technical Changes
+
+- Remote URL playlists now only accept http(s) URLs.
+
+- Extended the internal URL filtering security mechanism to redirects of remote URL playlists and remote relays.
 
 - Minor change to prevent newlines in annotations sent to Liquidsoap.
 
@@ -34,6 +56,8 @@ release channel, you can take advantage of these new features and fixes.
 
 - Fixed playing or downloading media files and backups failing with "404 Not Found" when their path contains special
   characters like "%".
+
+- Fixed a failing remote relay stopping the Now Playing data of its station from updating.
 
 ---
 

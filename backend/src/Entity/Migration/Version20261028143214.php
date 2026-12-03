@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Entity\Migration;
 
+use App\Entity\Attributes\AfterStableRelease;
 use Doctrine\DBAL\Schema\Schema;
 
+#[AfterStableRelease('0.24.1')]
 final class Version20261028143214 extends AbstractMigration
 {
     public function getDescription(): string

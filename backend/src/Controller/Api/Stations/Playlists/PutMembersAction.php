@@ -91,6 +91,16 @@ final readonly class PutMembersAction implements SingleActionInterface
                 );
             }
 
+            // Support for remote URL playlists to be implemented in groups
+            if ($memberPlaylist->source === PlaylistSources::RemoteUrl) {
+                throw new Exception(
+                    sprintf(
+                        __('Remote URL playlist "%s" cannot be a member of a playlist group.'),
+                        $memberPlaylist->name
+                    )
+                );
+            }
+
             if ($this->wouldCreateCircularReference($record, $memberPlaylist)) {
                 throw new Exception(
                     sprintf(

@@ -1,0 +1,35 @@
+{
+  "description": "A remote stream in General Rotation scheduled 12:00-14:00 plays until its block ends. Its play length of 15 minutes only applies to picks outside a block. A pick at 12:30 lasts 5400 seconds and a pick at 13:40 lasts 1200 seconds. After the block the songs playlist plays again.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "plays-until-block-end",
+      "now": "2018-01-15T12:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 5400,
+          "custom_uri": "http://example.com/stream.mp3",
+          "playlist_chain_refs": []
+        },
+        {
+          "now": "2018-01-15T13:40:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 1200,
+          "custom_uri": "http://example.com/stream.mp3"
+        },
+        {
+          "now": "2018-01-15T14:00:30+00:00",
+          "mode": "exact",
+          "playlist_ref": "filler",
+          "media_ref": "m1"
+        }
+      ]
+    }
+  ]
+}

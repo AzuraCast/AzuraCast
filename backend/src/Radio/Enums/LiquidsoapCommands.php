@@ -14,6 +14,7 @@ enum LiquidsoapCommands: string
     case DjOff = 'djoff';
     case Feedback = 'feedback';
     case NextSong = 'nextsong';
+    case NextRemoteUrl = 'nextremoteurl';
     case SaveCache = 'savecache';
 
     /** @return class-string<Command\AbstractCommand> */
@@ -26,6 +27,7 @@ enum LiquidsoapCommands: string
             self::DjOff => Command\DjOffCommand::class,
             self::Feedback => Command\FeedbackCommand::class,
             self::NextSong => Command\NextSongCommand::class,
+            self::NextRemoteUrl => Command\NextRemoteUrlCommand::class,
             self::SaveCache => Command\SaveCacheCommand::class,
         };
     }

@@ -1,0 +1,47 @@
+{
+  "description": "A remote M3U playlist queues its entries one by one in file order. An entry with an #EXTINF length plays for that length. Other entries play for the play length of 10 minutes. A relative entry is resolved against the playlist URL. An apostrophe is percent-encoded. The ftp entry is dropped. Once every entry was queued, the playlist is loaded again.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "entries-in-file-order",
+      "now": "2018-01-15T12:00:00+00:00",
+      "runtime": {
+        "remote_bodies": {
+          "http://example.com/radio/list.m3u": "#EXTM3U\n#EXTINF:180,Alpha - One\nhttp://example.com/radio/one.mp3\n#EXTINF:-1,Relative File\ntwo.mp3\nhttp://example.com/radio/rock'n'roll.mp3\nftp://example.com/radio/skipped.mp3\n"
+        }
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 180,
+          "custom_uri": "http://example.com/radio/one.mp3"
+        },
+        {
+          "now": "2018-01-15T12:03:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 600,
+          "custom_uri": "http://example.com/radio/two.mp3"
+        },
+        {
+          "now": "2018-01-15T12:13:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 600,
+          "custom_uri": "http://example.com/radio/rock%27n%27roll.mp3"
+        },
+        {
+          "now": "2018-01-15T12:23:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 180,
+          "custom_uri": "http://example.com/radio/one.mp3"
+        }
+      ]
+    }
+  ]
+}

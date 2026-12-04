@@ -5,10 +5,17 @@ declare(strict_types=1);
 namespace Functional;
 
 use App\Entity\Enums\PlaylistOrders;
+use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
+use App\Entity\StationPlaylist;
+use App\Exception\RemoteUrlUnavailableException;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistEntryProvider;
+use App\Tests\AutoDJ\FakeRemoteUrlResolver;
 use App\Utilities\Types;
+use DI\Container;
 use FunctionalTester;
+use LogicException;
 
 class Api_Stations_PlaylistsCest extends CestAbstract
 {
@@ -88,6 +95,7 @@ class Api_Stations_PlaylistsCest extends CestAbstract
                 'name' => 'Delta Remote Random',
                 'source' => PlaylistSources::RemoteUrl->value,
                 'order' => PlaylistOrders::Random->value,
+                'remote_url' => 'https://remote-url.example.com/stream.mp3',
             ],
             [
                 'name' => 'Delta Remote Random',
@@ -396,6 +404,200 @@ class Api_Stations_PlaylistsCest extends CestAbstract
     }
 
     /**
+     * @before setupComplete
+     * @before login
+     */
+    public function manageRemoteUrlPlaylists(FunctionalTester $I): void
+    {
+        $I->wantTo('Save remote URL playlists with their rotation type and play length via API.');
+
+        $station = $this->getTestStation();
+        $listUrl = "/api/station/{$station->id}/playlists";
+
+        $this->clearPlaylists($I, $listUrl);
+
+        $remote = $this->createPlaylist($I, $listUrl, [
+            'name' => 'Remote News',
+            'source' => PlaylistSources::RemoteUrl->value,
+            'type' => PlaylistTypes::OncePerXSongs->value,
+            'play_per_songs' => 4,
+            'remote_url' => 'https://remote-url.example.com/news.mp3',
+            'remote_type' => PlaylistRemoteTypes::Stream->value,
+            'remote_play_minutes' => 30,
+        ]);
+        $remoteSelfLink = Types::string(Types::array($remote['links'] ?? null)['self'] ?? null);
+
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPut($remoteSelfLink, [
+            'remote_play_minutes' => 90,
+        ]);
+        $I->seeResponseCodeIs(200);
+
+        $I->sendGet($remoteSelfLink);
+        $I->seeResponseContainsJson([
+            'type' => PlaylistTypes::OncePerXSongs->value,
+            'remote_play_minutes' => 90,
+        ]);
+
+        $this->createPlaylist(
+            $I,
+            $listUrl,
+            [
+                'name' => 'Remote Relay',
+                'source' => PlaylistSources::RemoteUrl->value,
+                'remote_url' => 'https://remote-url.example.com/relay.mp3',
+            ],
+            [
+                'name' => 'Remote Relay',
+                'type' => PlaylistTypes::Standard->value,
+                'remote_play_minutes' => StationPlaylist::DEFAULT_REMOTE_PLAY_MINUTES,
+            ]
+        );
+
+        $this->createPlaylist($I, $listUrl, [
+            'name' => 'Remote Advanced',
+            'source' => PlaylistSources::RemoteUrl->value,
+            'type' => PlaylistTypes::Advanced->value,
+            'remote_url' => 'https://remote-url.example.com/advanced.mp3',
+        ]);
+    }
+
+    /**
+     * @before setupComplete
+     * @before login
+     */
+    public function rejectInvalidRemoteUrlPlaylists(FunctionalTester $I): void
+    {
+        $I->wantTo('Reject remote URL playlists without a valid URL or play length via API.');
+
+        $station = $this->getTestStation();
+        $listUrl = "/api/station/{$station->id}/playlists";
+
+        $remoteJson = [
+            'name' => 'Invalid Remote',
+            'source' => PlaylistSources::RemoteUrl->value,
+            'remote_url' => 'https://remote-url.example.com/stream.mp3',
+        ];
+
+        $this->seePlaylistRejected($I, $listUrl, [...$remoteJson, 'remote_url' => null]);
+        $this->seePlaylistRejected(
+            $I,
+            $listUrl,
+            [...$remoteJson, 'remote_url' => 'ftp://remote-url.example.com/stream.mp3']
+        );
+        $this->seePlaylistRejected($I, $listUrl, [...$remoteJson, 'remote_play_minutes' => 0]);
+        $this->seePlaylistRejected($I, $listUrl, [...$remoteJson, 'remote_play_minutes' => 1441]);
+    }
+
+    /**
+     * @before setupComplete
+     * @before login
+     */
+    public function keepRemoteUrlPlaylistsOutOfGroups(FunctionalTester $I): void
+    {
+        $I->wantTo('Keep remote URL playlists out of playlist groups via API.');
+
+        $station = $this->getTestStation();
+        $listUrl = "/api/station/{$station->id}/playlists";
+
+        $this->clearPlaylists($I, $listUrl);
+
+        $remoteId = Types::int($this->createPlaylist($I, $listUrl, [
+            'name' => 'Remote Member',
+            'source' => PlaylistSources::RemoteUrl->value,
+            'remote_url' => 'https://remote-url.example.com/stream.mp3',
+        ])['id'] ?? null);
+
+        $songs = $this->createPlaylist($I, $listUrl, [
+            'name' => 'Songs Member',
+            'source' => PlaylistSources::Songs->value,
+        ]);
+
+        $group = $this->createPlaylist($I, $listUrl, [
+            'name' => 'Playlist Group',
+            'source' => PlaylistSources::Playlists->value,
+        ]);
+        $membersUrl = Types::string(Types::array($group['links'] ?? null)['members'] ?? null);
+
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPut($membersUrl, ['members' => [['id' => $remoteId]]]);
+        $I->dontSeeResponseCodeIs(200);
+
+        $I->sendPut($membersUrl, ['members' => [['id' => Types::int($songs['id'] ?? null)]]]);
+        $I->seeResponseCodeIs(200);
+
+        $I->sendPut(Types::string(Types::array($songs['links'] ?? null)['self'] ?? null), [
+            'source' => PlaylistSources::RemoteUrl->value,
+            'remote_url' => 'https://remote-url.example.com/stream.mp3',
+        ]);
+        $I->seeResponseCodeIs(400);
+    }
+
+    /**
+     * @before setupComplete
+     * @before login
+     */
+    public function reloadRemotePlaylists(FunctionalTester $I): void
+    {
+        $I->wantTo('Offer reloading only for remote URL playlists of the type "Playlist" via API.');
+
+        $station = $this->getTestStation();
+        $listUrl = "/api/station/{$station->id}/playlists";
+
+        $remotePlaylist = $this->createPlaylist($I, $listUrl, [
+            'name' => 'Remote M3U',
+            'source' => PlaylistSources::RemoteUrl->value,
+            'remote_url' => 'https://remote-url.example.com/list.m3u',
+            'remote_type' => PlaylistRemoteTypes::Playlist->value,
+        ]);
+        $remoteStream = $this->createPlaylist($I, $listUrl, [
+            'name' => 'Remote Stream',
+            'source' => PlaylistSources::RemoteUrl->value,
+            'remote_url' => 'https://remote-url.example.com/stream.mp3',
+            'remote_type' => PlaylistRemoteTypes::Stream->value,
+        ]);
+
+        $I->assertArrayHasKey('reload', Types::array($remotePlaylist['links'] ?? null));
+        $I->assertArrayNotHasKey('reload', Types::array($remoteStream['links'] ?? null));
+
+        $remoteStreamId = Types::int($remoteStream['id'] ?? null);
+        $I->sendPut("/api/station/{$station->id}/playlist/{$remoteStreamId}/reload");
+        $I->seeResponseCodeIs(400);
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function reloadRemotePlaylistEntries(FunctionalTester $I): void
+    {
+        $I->wantTo('Start a reloaded remote playlist over and keep its entries when the reload fails.');
+
+        $playlist = new StationPlaylist($this->getTestStation());
+        $playlist->name = 'Remote M3U';
+        $playlist->source = PlaylistSources::RemoteUrl;
+        $playlist->remote_type = PlaylistRemoteTypes::Playlist;
+        $playlist->remote_url = 'https://remote-url.example.com/list.m3u';
+        $this->em->persist($playlist);
+        $this->em->flush();
+
+        $entryProvider = $this->makeRemotePlaylistEntryProvider([
+            'https://remote-url.example.com/list.m3u' => "#EXTM3U\none.mp3\ntwo.mp3\nthree.mp3",
+        ]);
+
+        $I->assertSame('https://remote-url.example.com/one.mp3', $entryProvider->consumeNextEntry($playlist)->url);
+        $I->assertSame('https://remote-url.example.com/two.mp3', $entryProvider->consumeNextEntry($playlist)->url);
+
+        $I->assertCount(3, $entryProvider->reload($playlist));
+        $I->assertSame('https://remote-url.example.com/one.mp3', $entryProvider->consumeNextEntry($playlist)->url);
+
+        $I->expectThrowable(
+            RemoteUrlUnavailableException::class,
+            fn() => $this->makeRemotePlaylistEntryProvider([])->reload($playlist)
+        );
+        $I->assertSame('https://remote-url.example.com/two.mp3', $entryProvider->consumeNextEntry($playlist)->url);
+    }
+
+    /**
      * @param array<array-key, mixed> $group
      * @param list<array<array-key, mixed>> $members
      */
@@ -458,6 +660,16 @@ class Api_Stations_PlaylistsCest extends CestAbstract
         $I->seeResponseContainsJson($expectedJson ?? $json);
 
         return Types::array(json_decode($I->grabResponse(), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param array<string, mixed> $json
+     */
+    private function seePlaylistRejected(FunctionalTester $I, string $listUrl, array $json): void
+    {
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPost($listUrl, $json);
+        $I->seeResponseCodeIs(400);
     }
 
     /**
@@ -529,5 +741,20 @@ class Api_Stations_PlaylistsCest extends CestAbstract
             $I->sendDelete(Types::string($links['self'] ?? null));
             $I->seeResponseCodeIs(200);
         }
+    }
+
+    /**
+     * @param array<string, string> $remoteBodies
+     */
+    private function makeRemotePlaylistEntryProvider(array $remoteBodies): RemotePlaylistEntryProvider
+    {
+        $container = $this->di;
+        if (!$container instanceof Container) {
+            throw new LogicException('The playlists cest needs the PHP-DI container.');
+        }
+
+        return $container->make(RemotePlaylistEntryProvider::class, [
+            'remoteUrlResolver' => FakeRemoteUrlResolver::create($remoteBodies),
+        ]);
     }
 }

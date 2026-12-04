@@ -1,12 +1,12 @@
 {
-  "description": "A remote stream playlist (source=remote_url, remote_type=stream) is not supported by the AutoDJ and is excluded from queueing before any playlist reaches the scheduler.",
+  "description": "An unscheduled remote stream in General Rotation is queued like any other playlist. While a scheduled songs playlist is active, the scheduled playlist wins. Outside that schedule the remote stream is picked and plays for its play length of 60 minutes.",
   "modes": [
     "in_memory",
     "integration"
   ],
   "cases": [
     {
-      "name": "remote-never-selected",
+      "name": "scheduled-songs-win-over-the-remote",
       "now": "2018-01-15T12:00:00+00:00",
       "expect_sequence": [
         {
@@ -24,11 +24,15 @@
       ]
     },
     {
-      "name": "remote-alone-queues-nothing",
+      "name": "remote-plays-its-play-length",
       "now": "2018-01-15T20:00:00+00:00",
       "expect_sequence": [
         {
-          "mode": "none"
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "duration": 3600,
+          "custom_uri": "http://example.com/stream.mp3",
+          "playlist_chain_refs": []
         }
       ]
     }

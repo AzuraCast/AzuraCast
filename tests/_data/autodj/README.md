@@ -101,7 +101,10 @@ For a quick reference example of the scenario format see the following .json str
             "media_ref": "<mediaRef>",
             "skip_delay": true
           }
-        ]
+        ],
+        "remote_bodies": {
+          "http://example.com/list.m3u": "#EXTM3U\nhttp://example.com/one.mp3\n"
+        }
       },
       "expect_should_play": {
         "<playlistRef>": true
@@ -134,7 +137,9 @@ For a quick reference example of the scenario format see the following .json str
               "playlist_ref": "<playlistRef>",
               "media_ref": "<mediaRef>"
             }
-          ]
+          ],
+          "duration": 3600,
+          "custom_uri": "http://example.com/stream.mp3"
         }
       ]
     }
@@ -171,6 +176,8 @@ For a quick reference example of the scenario format see the following .json str
     - `distinct` (media must not repeat within a shuffle cycle)
     - `from_request` (assert the pick did / did not come from a request)
     - `playlist_chain_refs` (assert the entry's playlist chain, root to direct)
+    - `duration` (assert the queue row's duration in seconds)
+    - `custom_uri` (assert the queue row's URI, set for remote URL entries)
     - `entries` (assert all entries of a multi-entry build, e.g. a merged block)
       - a list of per-entry objects supporting `mode`, `playlist_ref`, `media_ref`, `media_any_of`, `from_request` and `playlist_chain_refs`
       - also asserts the build's entry count
@@ -188,6 +195,9 @@ For a quick reference example of the scenario format see the following .json str
   - `skip_delay` (default `true`)
   - an optional `timestamp` (ISO string or epoch seconds)
   - and `played` (default `false`; `true` seeds an already-consumed request)
+- `remote_bodies`
+  - the bodies of remote M3U/PLS playlists, keyed by playlist URL
+  - both harnesses fake the network: a remote URL resolves to itself, its body comes from this map
 
 ### Expectation types
 
@@ -335,12 +345,20 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - Random groups take one randomized pass with one pick per eligible member (a `play_full_cycle` `Requests`-source member therefore serves only one request per random pass)
     - When every member left in the queue is skipped, the block starts a new cycle right away, like a regular group pass, with the same duplicate prevention
     - Assert blocks with the step-level `entries` list
-- **Remote stream playlists are excluded from queueing**
-  - A playlist may set `config.source: "remote_url"` with `config.remote_type`
-  - A `stream` (or `other`) remote is filtered out before it reaches the scheduler
-  - Assert it with `expect_sequence` (a real build) rather than `expect_should_play`
-    - The scheduler does not filter on source and would report it as schedulable
-    - A `remote_type: "playlist"` source is played via an HTTP fetch and is out of scope for these fixtures
+- **Remote URL playlists are queued like other playlists**
+  - A playlist sets `config.source: "remote_url"` with `config.remote_type` and `config.remote_play_minutes`
+  - The queue row gets the playlist name as its title and the raw URL as its `custom_uri`
+  - Its `duration` follows the play length rules
+    - General Rotation inside a schedule block plays until the block ends
+    - Every other pick plays for `remote_play_minutes`
+    - A block end always cuts a pick short
+    - With less than `RemotePlayDuration::MIN_PLAY_SECONDS` of the block left, the remote is skipped
+  - A `remote_type: "playlist"` source queues its entries one by one in file order
+    - Its body comes from `runtime.remote_bodies`
+    - An entry with an `#EXTINF` length plays for that length instead of `remote_play_minutes`
+    - Relative entries are resolved against the playlist URL
+  - Not modelled: redirects, the stream probe, failure pauses and annotations
+    - These run when Liquidsoap asks for the next song and are covered by their own cests
 
 ## Determinism rules
 

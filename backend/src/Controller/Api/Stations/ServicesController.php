@@ -14,7 +14,9 @@ use App\Http\ServerRequest;
 use App\Nginx\Nginx;
 use App\OpenApi;
 use App\Radio\Adapters;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistPause;
 use App\Radio\Configuration;
+use App\Utilities\Time;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 
@@ -126,6 +128,7 @@ final class ServicesController
         private readonly Configuration $configuration,
         private readonly Nginx $nginx,
         private readonly Adapters $adapters,
+        private readonly RemotePlaylistPause $remotePlaylistPause,
     ) {
     }
 
@@ -238,6 +241,7 @@ final class ServicesController
 
         switch ($do) {
             case 'skip':
+                $this->remotePlaylistPause->pauseCurrentRemote($station, Time::nowUtc());
                 $backend->skip($station);
 
                 return $response->withJson(new Status(true, __('Song skipped.')));

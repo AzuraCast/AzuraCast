@@ -649,6 +649,11 @@ return static function (RouteCollectorProxy $group) {
                                         Controller\Api\Stations\Playlists\ReshuffleAction::class
                                     )->setName('api:stations:playlist:reshuffle');
 
+                                    $group->put(
+                                        '/reload',
+                                        Controller\Api\Stations\Playlists\ReloadAction::class
+                                    )->setName('api:stations:playlist:reload');
+
                                     $group->get(
                                         '/order',
                                         Controller\Api\Stations\Playlists\GetOrderAction::class

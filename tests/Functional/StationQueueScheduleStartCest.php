@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Functional;
 
 use App\Entity\Enums\PlaylistOrders;
+use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Repository\StationPlaylistMediaRepository;
 use App\Entity\Repository\StationQueueRepository;
@@ -214,6 +215,22 @@ final class StationQueueScheduleStartCest extends CestAbstract
         );
     }
 
+    /**
+     * @before setupComplete
+     */
+    public function remoteShowEndsAtScheduleEndAndNextTrackStartsOnTime(FunctionalTester $I): void
+    {
+        $I->wantTo('End a remote URL show at its schedule end so the next track starts on time.');
+
+        $this->seedRemoteShow();
+        $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '22:00:02');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '22:00:02 Remote Show', '23:00:00 Filler 1'],
+            $this->upcomingQueue()
+        );
+    }
+
     private function seedPlaylists(int $scheduleStart, int $scheduleEnd): void
     {
         $this->disableCrossfade();
@@ -259,6 +276,22 @@ final class StationQueueScheduleStartCest extends CestAbstract
         $group = $this->seedPlaylist('Recorded Show Group', PlaylistSources::Playlists);
         $this->em->persist(new StationPlaylistGroup($show, $group));
         $this->addLoopOnceSchedule($group);
+
+        $this->em->flush();
+        $this->em->clear();
+    }
+
+    private function seedRemoteShow(): void
+    {
+        $this->disableCrossfade();
+        $this->seedGeneralPlaylist();
+
+        $show = $this->seedPlaylist('Remote Show', PlaylistSources::RemoteUrl);
+        $show->remote_url = 'https://remote-url.example.com/show.mp3';
+        $show->remote_type = PlaylistRemoteTypes::Stream;
+        $this->em->persist($show);
+
+        $this->addSchedule($show, 2200, 2300);
 
         $this->em->flush();
         $this->em->clear();

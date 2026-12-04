@@ -13,7 +13,11 @@ use App\Entity\StationMediaMetadata as Meta;
 use App\Entity\StationQueue;
 use App\Entity\StationRequest;
 use App\Event\Radio\AnnotateNextSong;
+use App\Exception\RemoteUrlUnavailableException;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlayDuration;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistPause;
 use App\Radio\Backend\Liquidsoap\AutoCueCacheKey;
+use App\Radio\Backend\Liquidsoap\RemoteProtocolUriBuilder;
 use App\Utilities\Time;
 use App\Utilities\Types;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -24,10 +28,16 @@ final class Annotations implements EventSubscriberInterface
 {
     use EntityManagerAwareTrait;
 
+    private const int MAX_FAILED_REMOTE_ROWS = 2;
+
     public function __construct(
         private readonly StationQueueRepository $queueRepo,
         private readonly CustomFieldRepository $customFieldRepo,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly Queue $queue,
+        private readonly RemoteProtocolUriBuilder $remoteProtocolUriBuilder,
+        private readonly RemotePlayDuration $remotePlayDuration,
+        private readonly RemotePlaylistPause $remotePlaylistPause,
     ) {
     }
 
@@ -39,6 +49,7 @@ final class Annotations implements EventSubscriberInterface
         return [
             AnnotateNextSong::class => [
                 ['annotateSongPath', 20],
+                ['annotateRemoteUrl', 20],
                 ['annotateForLiquidsoap', 15],
                 ['addComputedAutoCueValues', 12],
                 ['annotatePlaylist', 10],
@@ -49,22 +60,40 @@ final class Annotations implements EventSubscriberInterface
     }
 
     /**
-     * Pulls the next song from the AutoDJ, dispatches the AnnotateNextSong event and returns the built result.
+     * Pulls the next song from the AutoDJ and dispatches the AnnotateNextSong event for it.
+     * Unplayable remote URL rows are skipped for the AzuraCast AutoDJ.
      */
     public function annotateNextSong(
         Station $station,
         bool $asAutoDj = false,
-    ): string {
-        $queueRow = $this->queueRepo->getNextToSendToAutoDj($station);
+    ): AnnotateNextSong {
+        $failedRemoteRows = 0;
 
-        if (null === $queueRow) {
-            throw new RuntimeException('Queue is empty!');
+        while (true) {
+            $queueRow = $this->queueRepo->getNextToSendToAutoDj($station);
+            if ($queueRow === null) {
+                throw new RuntimeException('Queue is empty!');
+            }
+
+            try {
+                $event = AnnotateNextSong::fromStationQueue($queueRow, $asAutoDj);
+                $this->eventDispatcher->dispatch($event);
+
+                return $event;
+            } catch (RemoteUrlUnavailableException $exception) {
+                if (!$asAutoDj) {
+                    throw $exception;
+                }
+
+                $this->remotePlaylistPause->discardFailedRow($queueRow, $exception->getMessage());
+                $this->queue->rebuildUpcomingQueue($station);
+
+                $failedRemoteRows++;
+                if ($failedRemoteRows > self::MAX_FAILED_REMOTE_ROWS) {
+                    throw $exception;
+                }
+            }
         }
-
-        $event = AnnotateNextSong::fromStationQueue($queueRow, $asAutoDj);
-        $this->eventDispatcher->dispatch($event);
-
-        return $event->buildAnnotations();
     }
 
     public function annotateSongPath(AnnotateNextSong $event): void
@@ -72,15 +101,41 @@ final class Annotations implements EventSubscriberInterface
         $media = $event->getMedia();
         if ($media instanceof StationMedia) {
             $event->setSongPath('media:' . ltrim($media->path, '/'));
-        } else {
-            $queue = $event->getQueue();
-            if ($queue instanceof StationQueue) {
-                $customUri = $queue->autodj_custom_uri;
-                if (!empty($customUri)) {
-                    $event->setSongPath($customUri);
-                }
-            }
         }
+    }
+
+    /**
+     * @throws RemoteUrlUnavailableException
+     */
+    public function annotateRemoteUrl(AnnotateNextSong $event): void
+    {
+        $queueRow = $event->getQueue();
+        if ($queueRow === null || !$queueRow->is_remote) {
+            return;
+        }
+
+        $playlist = $queueRow->playlist;
+        if ($playlist !== null && $this->remotePlaylistPause->isActive($playlist)) {
+            throw new RemoteUrlUnavailableException("The remote URL playlist \"{$playlist->name}\" is paused.");
+        }
+
+        $playForSeconds = $this->remotePlayDuration->forAnnotation($queueRow);
+
+        $remoteProtocolUri = $this->remoteProtocolUriBuilder->build((string) $queueRow->autodj_custom_uri);
+
+        if ($event->isAsAutoDj()) {
+            $queueRow->duration = $playForSeconds;
+        }
+
+        $event->setSongPath($remoteProtocolUri);
+        $event->addAnnotations([
+            'title' => $queueRow->title,
+            'artist' => $queueRow->artist,
+            'duration' => $playForSeconds,
+            'sq_id' => $queueRow->id,
+            'liq_cue_out' => $playForSeconds,
+            'liq_disable_autocue' => true,
+        ]);
     }
 
     public function annotateForLiquidsoap(AnnotateNextSong $event): void

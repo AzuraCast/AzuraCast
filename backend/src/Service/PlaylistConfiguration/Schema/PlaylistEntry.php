@@ -8,6 +8,7 @@ use App\Entity\Enums\PlaylistOrders;
 use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
+use App\Entity\StationPlaylist;
 use App\Utilities\Types;
 use JsonSerializable;
 
@@ -34,7 +35,7 @@ use JsonSerializable;
  *     backend_options: string[],
  *     remote_url: ?string,
  *     remote_type: ?string,
- *     remote_buffer: int,
+ *     remote_play_minutes: int,
  *     description: ?string
  * }
  *
@@ -76,7 +77,7 @@ final class PlaylistEntry implements JsonSerializable
         public readonly array $backendOptions,
         public readonly ?string $remoteUrl,
         public readonly ?PlaylistRemoteTypes $remoteType,
-        public readonly int $remoteBuffer,
+        public readonly int $remotePlayMinutes,
         public readonly ?string $description,
         public array $folders,
         public array $media,
@@ -113,7 +114,10 @@ final class PlaylistEntry implements JsonSerializable
             backendOptions: array_map('strval', Types::array($config['backend_options'] ?? [])),
             remoteUrl: Types::stringOrNull($config['remote_url'] ?? null),
             remoteType: ($remoteType !== null) ? PlaylistRemoteTypes::tryFrom($remoteType) : null,
-            remoteBuffer: Types::int($config['remote_buffer'] ?? null),
+            remotePlayMinutes: Types::int(
+                $config['remote_play_minutes'] ?? null,
+                StationPlaylist::DEFAULT_REMOTE_PLAY_MINUTES
+            ),
             description: Types::stringOrNull($config['description'] ?? null),
             folders: array_map(
                 static fn(mixed $item): PlaylistFolderEntry => PlaylistFolderEntry::fromArray(Types::array($item)),
@@ -169,7 +173,7 @@ final class PlaylistEntry implements JsonSerializable
                 'backend_options' => array_filter($this->backendOptions),
                 'remote_url' => $this->remoteUrl,
                 'remote_type' => $this->remoteType?->value,
-                'remote_buffer' => $this->remoteBuffer,
+                'remote_play_minutes' => $this->remotePlayMinutes,
                 'description' => $this->description,
             ],
             'folders' => $this->folders,

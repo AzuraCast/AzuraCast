@@ -3875,6 +3875,32 @@ paths:
           $ref: '#/components/responses/RecordNotFound'
         '500':
           $ref: '#/components/responses/GenericError'
+  '/station/{station_id}/playlist/{id}/reload':
+    put:
+      tags:
+        - 'Stations: Playlists'
+      summary: 'Load a remote playlist (M3U/PLS) again and start it over at its first entry.'
+      operationId: putReloadPlaylist
+      parameters:
+        -
+          $ref: '#/components/parameters/StationIdRequired'
+        -
+          name: id
+          in: path
+          description: 'Playlist ID'
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/RecordNotFound'
+        '500':
+          $ref: '#/components/responses/GenericError'
   '/station/{station_id}/playlist/{id}/reshuffle':
     put:
       tags:
@@ -10510,6 +10536,7 @@ components:
             order:
               $ref: '#/components/schemas/PlaylistOrders'
             remote_url:
+              description: 'The http(s) URL of the remote stream, playlist or file. Required when the source is a remote URL.'
               type: string
               example: 'https://remote-url.example.com/stream.mp3'
               nullable: true
@@ -10522,10 +10549,10 @@ components:
                   nullable: true
                   enum: [null]
               example: stream
-            remote_buffer:
-              description: 'The total time (in seconds) that Liquidsoap should buffer remote URL streams.'
+            remote_play_minutes:
+              description: 'How long (in minutes) the remote URL plays for. A scheduled General Rotation playlist plays until its scheduled time ends.'
               type: integer
-              example: 0
+              example: 15
             is_enabled:
               type: boolean
               example: true

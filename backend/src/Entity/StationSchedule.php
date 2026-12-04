@@ -147,24 +147,11 @@ final class StationSchedule implements IdentifiableEntityInterface
     }
 
     /**
-     * @return int Get the duration of scheduled play time in seconds (used for remote URLs of indeterminate length).
+     * A schedule item whose start equals its end plays once at that time instead of covering a block.
      */
-    public function getDuration(DateTimeZone $tz): int
+    public function isPlayOnce(): bool
     {
-        $now = CarbonImmutable::now($tz);
-
-        $startTime = self::getDateTime($this->start_time, $tz, $now)
-            ->getTimestamp();
-
-        $endTime = self::getDateTime($this->end_time, $tz, $now)
-            ->getTimestamp();
-
-        if ($startTime > $endTime) {
-            /** @noinspection SummerTimeUnsafeTimeManipulationInspection */
-            return 86400 - ($startTime - $endTime);
-        }
-
-        return $endTime - $startTime;
+        return $this->start_time === $this->end_time;
     }
 
     public function __toString(): string

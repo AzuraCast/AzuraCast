@@ -12,6 +12,7 @@ use App\Entity\Api\StationScheduleGroupMember;
 use App\Entity\Api\StationSchedulePlaylistEvent;
 use App\Entity\Api\Traits\HasLinks;
 use App\Entity\Enums\PlaylistOrders;
+use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Station;
@@ -466,6 +467,17 @@ final class PlaylistsController extends AbstractScheduledEntityController
         if (PlaylistSources::Playlists === $record->source) {
             $return['links']['members'] = $router->fromHere(
                 routeName: 'api:stations:playlist:members',
+                routeParams: ['id' => $record->id],
+                absolute: !$isInternal
+            );
+        }
+
+        if (
+            $record->source === PlaylistSources::RemoteUrl
+            && $record->remote_type === PlaylistRemoteTypes::Playlist
+        ) {
+            $return['links']['reload'] = $router->fromHere(
+                routeName: 'api:stations:playlist:reload',
                 routeParams: ['id' => $record->id],
                 absolute: !$isInternal
             );

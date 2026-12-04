@@ -1,4 +1,4 @@
-import { required } from "@regle/rules";
+import { between, required, requiredIf } from "@regle/rules";
 import { defineStore } from "pinia";
 import {
     PlaylistOrders,
@@ -8,7 +8,7 @@ import {
     StationPlaylist,
 } from "~/entities/ApiInterfaces.ts";
 import { useResettableRef } from "~/functions/useResettableRef.ts";
-import { useAppScopedRegle } from "~/vendor/regle.ts";
+import { isValidRemoteUrl, useAppScopedRegle } from "~/vendor/regle.ts";
 
 export type StationPlaylistsRecord = Required<
     Omit<StationPlaylist, "id" | "podcasts" | "playlists">
@@ -29,7 +29,7 @@ export const useStationsPlaylistsForm = defineStore(
                 order: PlaylistOrders.Shuffle,
                 remote_url: null,
                 remote_type: PlaylistRemoteTypes.Stream,
-                remote_buffer: 0,
+                remote_play_minutes: 15,
                 is_jingle: false,
                 play_per_songs: 0,
                 play_per_minutes: 0,
@@ -45,6 +45,15 @@ export const useStationsPlaylistsForm = defineStore(
             form,
             {
                 name: { required },
+                remote_url: {
+                    required: requiredIf(() => {
+                        return form.value.source === PlaylistSources.RemoteUrl;
+                    }),
+                    isValidRemoteUrl: isValidRemoteUrl,
+                },
+                remote_play_minutes: {
+                    between: between(1, 1440),
+                },
             },
             {
                 namespace: "stations-playlists",
@@ -59,7 +68,7 @@ export const useStationsPlaylistsForm = defineStore(
                         fields.order,
                         fields.remote_url,
                         fields.remote_type,
-                        fields.remote_buffer,
+                        fields.remote_play_minutes,
                         fields.is_jingle,
                         fields.play_per_songs,
                         fields.play_per_minutes,

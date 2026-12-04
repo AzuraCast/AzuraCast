@@ -15,12 +15,14 @@ use App\Entity\StationQueue;
 use App\Entity\StationRequest;
 use App\Event\Radio\BuildQueue;
 use App\Radio\AutoDJ\QueueBuilder;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlaylistEntryProvider;
 use App\Radio\AutoDJ\Scheduler;
 use App\Service\PlaylistConfiguration\ImportSummary;
 use App\Service\PlaylistConfiguration\PlaylistConfigurationImporter;
 use App\Service\PlaylistConfiguration\Schema\PlaylistConfigurationSchema;
 use App\Tests\AutoDJ\DumpLoader;
 use App\Tests\AutoDJ\ExpectedPlayTime;
+use App\Tests\AutoDJ\FakeRemoteUrlResolver;
 use App\Tests\AutoDJ\Scenario\Enums\ExpectQueueMode;
 use App\Tests\AutoDJ\Scenario\Enums\ScenarioMode;
 use App\Tests\AutoDJ\Scenario\ExpectQueue;
@@ -33,7 +35,9 @@ use Codeception\Attribute\DataProvider;
 use Codeception\Attribute\Group;
 use Codeception\Example;
 use DateTimeImmutable;
+use DI\Container;
 use FunctionalTester;
+use LogicException;
 
 /**
  * @phpstan-import-type PlaylistConfigurationDump from PlaylistConfigurationSchema
@@ -157,6 +161,8 @@ final class AutoDjIntegrationCest extends CestAbstract
             mt_srand($case->seed);
         }
 
+        $queueBuilder = $this->makeQueueBuilder($case->runtime);
+
         try {
             $stepNow = $now;
             $seenMediaPaths = [];
@@ -176,6 +182,7 @@ final class AutoDjIntegrationCest extends CestAbstract
                 }
 
                 $result = $this->buildNext(
+                    $queueBuilder,
                     $station,
                     $stepNow,
                     $step->expect->interrupting
@@ -316,6 +323,23 @@ final class AutoDjIntegrationCest extends CestAbstract
                 $expectedChain,
                 $first->playlist_chain,
                 "[{$label}] Playlist chain"
+            );
+        }
+
+        if ($expect->duration !== null) {
+            $I->assertEqualsWithDelta(
+                $expect->duration,
+                (float) $first->duration,
+                0.001,
+                "[{$label}] Queue row duration"
+            );
+        }
+
+        if ($expect->customUri !== null) {
+            $I->assertSame(
+                $expect->customUri,
+                $first->autodj_custom_uri,
+                "[{$label}] Queue row custom URI"
             );
         }
 
@@ -701,13 +725,31 @@ final class AutoDjIntegrationCest extends CestAbstract
         ];
     }
 
+    private function makeQueueBuilder(ScenarioRuntime $runtime): QueueBuilder
+    {
+        $container = $this->di;
+        if (!$container instanceof Container) {
+            throw new LogicException('The AutoDJ integration cest needs the PHP-DI container.');
+        }
+
+        $remotePlaylistEntryProvider = $container->make(RemotePlaylistEntryProvider::class, [
+            'remoteUrlResolver' => FakeRemoteUrlResolver::create($runtime->remoteBodies),
+        ]);
+
+        return $container->make(QueueBuilder::class, [
+            'remotePlaylistEntryProvider' => $remotePlaylistEntryProvider,
+        ]);
+    }
+
     /**
      * @return StationQueue[]
      */
-    private function buildNext(Station $station, DateTimeImmutable $now, bool $interrupting): array
-    {
-        $queueBuilder = $this->di->get(QueueBuilder::class);
-
+    private function buildNext(
+        QueueBuilder $queueBuilder,
+        Station $station,
+        DateTimeImmutable $now,
+        bool $interrupting
+    ): array {
         $event = new BuildQueue(
             station: $station,
             expectedCueTime: $now,

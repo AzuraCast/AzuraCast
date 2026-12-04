@@ -8,9 +8,7 @@ use App\Container\EntityManagerAwareTrait;
 use App\Container\LoggerAwareTrait;
 use App\Entity\StationRemote;
 use App\Utilities\UserUrlFilter;
-use GuzzleHttp\Client;
 use GuzzleHttp\Promise\PromiseInterface;
-use NowPlaying\AdapterFactory;
 use NowPlaying\Enums\AdapterTypes;
 use NowPlaying\Result\Result;
 
@@ -20,8 +18,7 @@ abstract class AbstractRemote
     use EntityManagerAwareTrait;
 
     public function __construct(
-        protected Client $httpClient,
-        protected AdapterFactory $adapterFactory,
+        protected RemoteRelayAdapterFactory $adapterFactory,
         protected UserUrlFilter $userUrlFilter
     ) {
     }

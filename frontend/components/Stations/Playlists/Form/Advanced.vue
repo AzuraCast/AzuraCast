@@ -33,31 +33,39 @@ const tabClass = useFormTabClass(computed(() => r$.value.$groups.advancedTab));
 
 const { $gettext } = useTranslate();
 
-const backendOptions = computed(() =>
-    form.value.source === PlaylistSources.Playlists
-        ? [
-              {
-                  value: "merge",
-                  text: $gettext(
-                      "Play the group's entire rotation as a single block.",
-                  ),
-              },
-          ]
-        : [
-              {
-                  value: "interrupt",
-                  text: $gettext(
-                      "Interrupt other songs to play at scheduled time.",
-                  ),
-              },
-              {
-                  value: "single_track",
-                  text: $gettext("Only play one track at scheduled time."),
-              },
-              {
-                  value: "merge",
-                  text: $gettext("Merge playlist to play as a single track."),
-              },
-          ],
-);
+const backendOptions = computed(() => {
+    if (form.value.source === PlaylistSources.Playlists) {
+        return [
+            {
+                value: "merge",
+                text: $gettext(
+                    "Play the group's entire rotation as a single block.",
+                ),
+            },
+        ];
+    }
+
+    const schedulingOptions = [
+        {
+            value: "interrupt",
+            text: $gettext("Interrupt other songs to play at scheduled time."),
+        },
+        {
+            value: "single_track",
+            text: $gettext("Only play one track at scheduled time."),
+        },
+    ];
+
+    if (form.value.source === PlaylistSources.RemoteUrl) {
+        return schedulingOptions;
+    }
+
+    return [
+        ...schedulingOptions,
+        {
+            value: "merge",
+            text: $gettext("Merge playlist to play as a single track."),
+        },
+    ];
+});
 </script>

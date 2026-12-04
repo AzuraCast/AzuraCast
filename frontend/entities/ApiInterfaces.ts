@@ -2663,15 +2663,18 @@ export type StationPlaylist = HasAutoIncrementId & {
     type?: PlaylistTypes;
     source?: PlaylistSources;
     order?: PlaylistOrders;
-    /** @example "https://remote-url.example.com/stream.mp3" */
+    /**
+     * The http(s) URL of the remote stream, playlist or file. Required when the source is a remote URL.
+     * @example "https://remote-url.example.com/stream.mp3"
+     */
     remote_url?: string | null;
     /** @example "stream" */
     remote_type?: PlaylistRemoteTypes | null;
     /**
-     * The total time (in seconds) that Liquidsoap should buffer remote URL streams.
-     * @example 0
+     * How long (in minutes) the remote URL plays for. A scheduled General Rotation playlist plays until its scheduled time ends.
+     * @example 60
      */
-    remote_buffer?: number;
+    remote_play_minutes?: number;
     /** @example true */
     is_enabled?: boolean;
     /**

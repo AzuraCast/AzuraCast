@@ -139,6 +139,9 @@ let azuracast.live_enabled = ref(false)
 let azuracast.last_title = ref("")
 let azuracast.last_artist = ref("")
 
+# The queue item of the last feedback.
+let azuracast.last_sq_id = ref("")
+
 #<-----
 Utility Functions
 ----->#
@@ -279,6 +282,172 @@ protocol.add(
 )
 
 #<-----
+Remote URLs
+----->#
+
+settings.decoder.file_extensions.ffmpeg := [...settings.decoder.file_extensions.ffmpeg(), "ffconcat"]
+
+# Resolves to a small ffconcat pointer file, so ffmpeg streams the URL while it plays instead of downloading it first.
+# The entry may only use http(s) without redirects, so it can't read local files or bypass PHP's URL filter.
+#
+# Never enable ffmpeg's reconnect option or the "async:" protocol here:
+# - Reconnecting would block the clock thread while the remote stalls
+# - The "async:" reads ahead so a stall ends the item unexpectedly
+def azuracast.remote_protocol(~rlog, ~maxtime:_, arg) =
+    if not r/^https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&()*+,;=%]+$/.test(arg) then
+        rlog("Rejected remote URL")
+        null
+    else
+        p = file.temp("azuracast-remote", ".ffconcat")
+        file.write(
+            data=string.concat(separator="\n", [
+                "ffconcat version 1.0",
+                "file '#{arg}'",
+                "option protocol_whitelist http,https,tcp,tls,crypto",
+                "option rw_timeout 3000000",
+                "option timeout 3000000",
+                "option max_redirects 0",
+                "option auth_type basic",
+                "option probesize 8192",
+                "option analyzeduration 100000",
+                ""
+            ]),
+            p
+        )
+
+        ffmpeg_options = "format=concat,safe=0,protocol_whitelist=file,probesize=8192,analyzeduration=100000"
+
+        'annotate:liq_disable_autocue="true",ffmpeg_options="#{ffmpeg_options}":azuracast_remote_pointer:#{p}'
+    end
+end
+
+protocol.add(
+    "remote",
+    azuracast.remote_protocol,
+    doc="Stream a remote URL progressively.",
+    syntax="remote:<http(s) url>"
+)
+
+protocol.add(
+    "azuracast_remote_pointer",
+    fun (~rlog:_, ~maxtime:_, arg) -> arg,
+    temporary=true,
+    doc="Delete the remote URL pointer file after use.",
+    syntax="azuracast_remote_pointer:<path>"
+)
+
+# Skip the metadata resolution to save one connection to the remote per item
+def azuracast.remote_request(uri) =
+    request.create(resolve_metadata=false, uri)
+end
+
+# Asks AzuraCast for the next item of a remote URL playlist in manual AutoDJ mode, or of type Advanced.
+def azuracast.remote_url_next(playlist_id) =
+    try
+        api_response = azuracast.api_call(
+            timeout=25.0,
+            "nextremoteurl",
+            json.stringify({playlist_id = playlist_id})
+        )
+
+        if null.defined(api_response) then
+            let json.parse (
+                {
+                    uri
+                } : {
+                    uri: string?
+                }
+            ) = null.get(api_response)
+
+            if null.defined(uri) then
+                azuracast.remote_request(null.get(uri))
+            else
+                null
+            end
+        else
+            null
+        end
+    catch err do
+        log(
+            level=1,
+            label="azuracast.remote_url",
+            "ERROR parsing JSON: #{err}"
+        )
+
+        null
+    end
+end
+
+# Source for a remote URL playlist that only connects while is_due is true,
+# e.g. during a schedule block or at its minute of the hour.
+# With stop_at_end, it reconnects after a drop and stops playing once is_due turns false.
+def azuracast.remote_url_when(~id:remote_id, ~stop_at_end, playlist_id, is_due) =
+    s = request.dynamic(
+        id=remote_id,
+        # Prefetching would open the next connection right when an item ends.
+        prefetch=0,
+        retry_delay=30.,
+        timeout=settings.azuracast.request_timeout(),
+        fun () -> azuracast.remote_url_next(playlist_id)
+    )
+
+    was_due = ref(false)
+    last_fetch = ref(0.)
+
+    def is_idle() =
+        not null.defined(s.current()) and list.length(s.queue()) == 0
+    end
+
+    def poll() =
+        due = getter.get(is_due)
+
+        if due and not was_due() then
+            s.set_queue([])
+            last_fetch := time()
+            s.fetch()
+        elsif due and stop_at_end and is_idle() and time() - last_fetch() >= 30. then
+            last_fetch := time()
+            s.fetch()
+        elsif not due and was_due() and stop_at_end then
+            s.set_queue([])
+            s.skip()
+        end
+
+        was_due := due
+        0.25
+    end
+
+    thread.run.recurrent(delay=0.25, poll)
+    s
+end
+
+# Source for a remote URL playlist picked by rotation.
+# It stays connected between plays, because rotation only picks a ready source.
+def azuracast.remote_url_rotation(~id:remote_id, playlist_id) =
+    request.dynamic(
+        id=remote_id,
+        retry_delay=30.,
+        timeout=settings.azuracast.request_timeout(),
+        fun () -> azuracast.remote_url_next(playlist_id)
+    )
+end
+
+# Adds a "push_remote <uri>" server command, because the queue's own "push" resolves metadata.
+def azuracast.add_push_remote_command(queue) =
+    def push_remote(uri) =
+        queue.push(azuracast.remote_request(uri))
+        "Pushed remote URL request."
+    end
+
+    queue.register_command(
+        description="Push a remote URL request into the queue.",
+        usage="push_remote <uri>",
+        "push_remote",
+        push_remote
+    )
+end
+
+#<-----
 AutoCue
 ----->#
 
@@ -376,7 +545,9 @@ AutoDJ
 # AutoDJ Next Song Script
 def azuracast.autodj_next_song() =
     try
+        # AzuraCast checks remote URLs before it answers, which can take several seconds.
         api_response = azuracast.api_call(
+            timeout=25.0,
             "nextsong",
             ""
         )
@@ -385,12 +556,18 @@ def azuracast.autodj_next_song() =
             let json.parse (
                 {
                     uri,
+                    is_remote
                 } : {
                     uri: string,
+                    is_remote: bool?
                 }
             ) = null.get(api_response)
 
-            request.create(uri)
+            if is_remote ?? false then
+                azuracast.remote_request(uri)
+            else
+                request.create(uri)
+            end
         else
             null
         end
@@ -633,9 +810,14 @@ Feedback API
 # Send metadata changes back to AzuraCast
 def azuracast.send_feedback(m) =
     if (m["is_error_file"] != "true") then
-        if (m["title"] != azuracast.last_title() or m["artist"] != azuracast.last_artist()) then
+        if (
+            m["title"] != azuracast.last_title()
+            or m["artist"] != azuracast.last_artist()
+            or (m["sq_id"] != "" and m["sq_id"] != azuracast.last_sq_id())
+        ) then
             azuracast.last_title := m["title"]
             azuracast.last_artist := m["artist"]
+            azuracast.last_sq_id := m["sq_id"]
 
             # Only send some metadata to AzuraCast
             def fl(k, _) =

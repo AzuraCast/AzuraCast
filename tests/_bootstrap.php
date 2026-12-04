@@ -6,12 +6,13 @@ $autoloader->addClassMap([
     'Functional\StationFilesCestAbstract' => __DIR__ . '/Functional/StationFilesCestAbstract.php',
 ]);
 
-// Strip the "final" keyword from repository classes at test runtime so the
-// in-memory test harness can subclass them with lightweight fakes
+// Strip "final" and "readonly" from these classes at test runtime so tests can mock them.
 DG\BypassFinals::allowPaths([
     '*/backend/src/Entity/Repository/*',
+    '*/backend/src/Radio/AutoDJ/RemoteUrl/RemoteUrlResolver.php',
+    '*/backend/src/Radio/AutoDJ/RemoteUrl/RemoteStreamProbe.php',
 ]);
-DG\BypassFinals::enable(bypassReadOnly: false, bypassFinal: true);
+DG\BypassFinals::enable(bypassReadOnly: true, bypassFinal: true);
 
 if (!function_exists('__')) {
     Gettext\TranslatorFunctions::register(new Gettext\Translator());

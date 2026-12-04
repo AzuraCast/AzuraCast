@@ -263,24 +263,28 @@ final class Scheduler
     }
 
     /**
-     * Get the duration of scheduled play time in seconds (used for remote URLs of indeterminate length).
-     *
-     * @param StationPlaylist $playlist
+     * "Play once" schedule items have no block and are ignored.
      */
-    public function getPlaylistScheduleDuration(StationPlaylist $playlist): int
-    {
-        $stationTz = $playlist->station->getTimezoneObject();
-        $now = CarbonImmutable::now($stationTz);
+    public function getActiveScheduleBlock(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now
+    ): ?DateRange {
+        $tz = $playlist->station->getTimezoneObject();
+        $now = Time::nowInTimezone($tz, $now);
 
-        $scheduleItem = $this->getActiveScheduleFromCollection(
-            $playlist->schedule_items,
-            $stationTz,
-            $now
+        $activePeriods = [];
+        foreach ($playlist->schedule_items as $schedule) {
+            if (!$schedule->isPlayOnce()) {
+                array_push($activePeriods, ...$this->getActiveSchedulePeriods($schedule, $tz, $now));
+            }
+        }
+
+        return array_reduce(
+            $activePeriods,
+            static function (?DateRange $latest, DateRange $period): DateRange {
+                return ($latest === null || $period->end->greaterThan($latest->end)) ? $period : $latest;
+            }
         );
-
-        return $scheduleItem instanceof StationSchedule
-            ? $scheduleItem->getDuration($stationTz)
-            : 0;
     }
 
     public function isPlaylistScheduledToLoopOnceAt(
@@ -369,50 +373,8 @@ final class Scheduler
     ): bool {
         $now = Time::nowInTimezone($tz, $now);
 
-        $startTime = StationSchedule::getDateTime($schedule->start_time, $tz, $now);
-        $endTime = StationSchedule::getDateTime($schedule->end_time, $tz, $now);
-
-        $this->logger->debug('Checking to see whether schedule should play now.', [
-            'startTime' => $startTime,
-            'endTime' => $endTime,
-        ]);
-
-        /** @var DateRange[] $comparePeriods */
-        $comparePeriods = [];
-
-        if ($startTime->equalTo($endTime)) {
-            // Create intervals for "play once" type dates.
-            $comparePeriods[] = new DateRange(
-                $startTime,
-                $endTime->addMinutes(15)
-            );
-            $comparePeriods[] = new DateRange(
-                $startTime->subDay(),
-                $endTime->subDay()->addMinutes(15)
-            );
-            $comparePeriods[] = new DateRange(
-                $startTime->addDay(),
-                $endTime->addDay()->addMinutes(15)
-            );
-        } elseif ($startTime->greaterThan($endTime)) {
-            // Create intervals for overnight playlists (one from yesterday to today, one from today to tomorrow).
-            $comparePeriods[] = new DateRange(
-                $startTime->subDay(),
-                $endTime
-            );
-            $comparePeriods[] = new DateRange(
-                $startTime,
-                $endTime->addDay()
-            );
-        } else {
-            $comparePeriods[] = new DateRange(
-                $startTime,
-                $endTime
-            );
-        }
-
         return array_any(
-            $comparePeriods,
+            $this->getSchedulePeriods($schedule, $tz, $now),
             fn($dateRange) => $this->shouldPlayInSchedulePeriod($schedule, $dateRange, $now, $excludeSpecialRules)
         );
     }
@@ -687,5 +649,79 @@ final class Scheduler
         }
 
         return false;
+    }
+
+    /**
+     * @return list<DateRange>
+     */
+    private function getActiveSchedulePeriods(
+        StationSchedule $schedule,
+        DateTimeZone $tz,
+        DateTimeImmutable $now
+    ): array {
+        return array_values(
+            array_filter(
+                $this->getSchedulePeriods($schedule, $tz, $now),
+                fn(DateRange $period): bool => $this->shouldPlayInSchedulePeriod(
+                    $schedule,
+                    $period,
+                    $now,
+                    excludeSpecialRules: true
+                )
+            )
+        );
+    }
+
+    /**
+     * @return list<DateRange>
+     */
+    private function getSchedulePeriods(
+        StationSchedule $schedule,
+        DateTimeZone $tz,
+        DateTimeImmutable $now
+    ): array {
+        $startTime = StationSchedule::getDateTime($schedule->start_time, $tz, $now);
+        $endTime = StationSchedule::getDateTime($schedule->end_time, $tz, $now);
+
+        $this->logger->debug('Checking to see whether schedule should play now.', [
+            'startTime' => $startTime,
+            'endTime' => $endTime,
+        ]);
+
+        /** @var list<DateRange> $comparePeriods */
+        $comparePeriods = [];
+
+        if ($startTime->equalTo($endTime)) {
+            // Create intervals for "play once" type dates.
+            $comparePeriods[] = new DateRange(
+                $startTime,
+                $endTime->addMinutes(15)
+            );
+            $comparePeriods[] = new DateRange(
+                $startTime->subDay(),
+                $endTime->subDay()->addMinutes(15)
+            );
+            $comparePeriods[] = new DateRange(
+                $startTime->addDay(),
+                $endTime->addDay()->addMinutes(15)
+            );
+        } elseif ($startTime->greaterThan($endTime)) {
+            // Create intervals for overnight playlists (one from yesterday to today, one from today to tomorrow).
+            $comparePeriods[] = new DateRange(
+                $startTime->subDay(),
+                $endTime
+            );
+            $comparePeriods[] = new DateRange(
+                $startTime,
+                $endTime->addDay()
+            );
+        } else {
+            $comparePeriods[] = new DateRange(
+                $startTime,
+                $endTime
+            );
+        }
+
+        return $comparePeriods;
     }
 }

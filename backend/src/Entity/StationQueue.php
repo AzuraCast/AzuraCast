@@ -27,6 +27,8 @@ final class StationQueue implements
 
     public const int DAYS_TO_KEEP = 7;
 
+    public const int AUTODJ_CUSTOM_URI_MAX_LENGTH = 255;
+
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(name: 'station_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     public readonly Station $station;
@@ -91,8 +93,12 @@ final class StationQueue implements
     #[ORM\Column]
     public bool $is_visible = true;
 
-    #[ORM\Column(length: 255, nullable: true)]
+    #[ORM\Column(length: self::AUTODJ_CUSTOM_URI_MAX_LENGTH, nullable: true)]
     public ?string $autodj_custom_uri = null;
+
+    public bool $is_remote {
+        get => $this->media === null && $this->autodj_custom_uri !== null;
+    }
 
     #[ORM\Column(type: 'datetime_immutable', precision: 6)]
     public DateTimeImmutable $timestamp_cued {

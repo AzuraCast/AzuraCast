@@ -7,7 +7,6 @@ namespace App\Radio\Backend\Liquidsoap;
 use App\Container\EnvironmentAwareTrait;
 use App\Container\SettingsAwareTrait;
 use App\Entity\Enums\PlaylistOrders;
-use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Enums\StationBackendPerformanceModes;
@@ -206,9 +205,6 @@ final class ConfigWriter implements EventSubscriberInterface
 
         $scheduleSwitches = [];
         $scheduleSwitchesInterrupting = [];
-        $scheduleSwitchesRemoteUrl = [];
-
-        $fallbackRemoteUrl = null;
 
         foreach ($station->playlists as $playlist) {
             if (!$playlist->is_enabled) {
@@ -227,8 +223,15 @@ final class ConfigWriter implements EventSubscriberInterface
 
             $scheduleItems = $playlist->schedule_items;
 
+            if ($playlist->type !== PlaylistTypes::Advanced) {
+                foreach ($scheduleItems as $scheduleItem) {
+                    $this->writeScheduleDateRangeFunctions($event, $scheduleItem);
+                }
+            }
+
             $playlistVarNames[] = $playlistVarName;
             $playlistConfigLines = [];
+            $remoteUrlDueTime = null;
 
             if (PlaylistSources::Songs === $playlist->source) {
                 $playlistFilePath = PlaylistFileWriter::getPlaylistFilePath($playlist);
@@ -253,42 +256,9 @@ final class ConfigWriter implements EventSubscriberInterface
                 if ($playlist->backendMerge()) {
                     $playlistConfigLines[] = $playlistVarName . ' = merge_tracks(id="merge_' . $playlistVarName . '", ' . $playlistVarName . ')';
                 }
-            } elseif (PlaylistRemoteTypes::Playlist === $playlist->remote_type) {
-                $playlistFunc = 'playlist(' . self::toRawString($playlist->remote_url) . ')';
-                $playlistConfigLines[] = $playlistVarName . ' = ' . $playlistFunc;
-            } else {
-                // Special handling for Remote Stream URLs.
-                $remoteUrl = $playlist->remote_url;
-                if (null === $remoteUrl) {
-                    continue;
-                }
-
-                $buffer = $playlist->remote_buffer;
-                $buffer = ($buffer < 1) ? StationPlaylist::DEFAULT_REMOTE_BUFFER : $buffer;
-
-                $inputFunc = match ($playlist->remote_type) {
-                    PlaylistRemoteTypes::Stream => 'input.http',
-                    default => 'input.ffmpeg'
-                };
-
-                $remoteUrlFunc = 'mksafe(buffer(buffer=' . $buffer . '., '
-                    . $inputFunc . '(' . self::toRawString($remoteUrl) . ')))';
-
-                if (0 === $scheduleItems->count()) {
-                    $fallbackRemoteUrl = $remoteUrlFunc;
-                    continue;
-                }
-
-                $playlistConfigLines[] = $playlistVarName . ' = ' . $remoteUrlFunc;
-                $event->appendLines($playlistConfigLines);
-
-                foreach ($scheduleItems as $scheduleItem) {
-                    $playTime = $this->getScheduledPlaylistPlayTime($event, $scheduleItem);
-
-                    $scheduleTiming = '({ ' . $playTime . ' }, ' . $playlistVarName . ')';
-                    $scheduleSwitchesRemoteUrl[] = $scheduleTiming;
-                }
-                continue;
+            } elseif ($playlist->source === PlaylistSources::RemoteUrl) {
+                $remoteUrlDueTime = $this->getRemoteUrlDueTime($playlist);
+                $playlistConfigLines[] = $this->getRemoteUrlSourceLine($playlistVarName, $playlist, $remoteUrlDueTime);
             }
 
             if ($playlist->is_jingle) {
@@ -307,11 +277,23 @@ final class ConfigWriter implements EventSubscriberInterface
                 continue;
             }
 
+            // A remote URL that is due at set times is only ready while it is due, so its switch needs no predicate.
+            if ($remoteUrlDueTime !== null) {
+                $remoteUrlTiming = "({true}, {$playlistVarName})";
+
+                if ($playlist->backendInterruptOtherSongs()) {
+                    $scheduleSwitchesInterrupting[] = $remoteUrlTiming;
+                } else {
+                    $scheduleSwitches[] = $remoteUrlTiming;
+                }
+                continue;
+            }
+
             switch ($playlist->type) {
                 case PlaylistTypes::Standard:
                     if ($scheduleItems->count() > 0) {
                         foreach ($scheduleItems as $scheduleItem) {
-                            $playTime = $this->getScheduledPlaylistPlayTime($event, $scheduleItem);
+                            $playTime = $this->getScheduledPlaylistPlayTime($scheduleItem);
 
                             $scheduleTiming = $playlist->backendPlaySingleTrack()
                                 ? '(predicate.at_most(1, {' . $playTime . '}), ' . $playlistVarName . ')'
@@ -343,7 +325,7 @@ final class ConfigWriter implements EventSubscriberInterface
 
                     if ($scheduleItems->count() > 0) {
                         foreach ($scheduleItems as $scheduleItem) {
-                            $playTime = $this->getScheduledPlaylistPlayTime($event, $scheduleItem);
+                            $playTime = $this->getScheduledPlaylistPlayTime($scheduleItem);
 
                             $scheduleTiming = $playlist->backendPlaySingleTrack()
                                 ? '(predicate.at_most(1, {' . $playTime . '}), ' . $playlistScheduleVar . ')'
@@ -366,7 +348,7 @@ final class ConfigWriter implements EventSubscriberInterface
                     if ($scheduleItems->count() > 0) {
                         foreach ($scheduleItems as $scheduleItem) {
                             $playTime = '(' . $minutePlayTime . ') and ('
-                                . $this->getScheduledPlaylistPlayTime($event, $scheduleItem) . ')';
+                                . $this->getScheduledPlaylistPlayTime($scheduleItem) . ')';
 
                             $scheduleTiming = $playlist->backendPlaySingleTrack()
                                 ? '(predicate.at_most(1, {' . $playTime . '}), ' . $playlistVarName . ')'
@@ -458,16 +440,6 @@ final class ConfigWriter implements EventSubscriberInterface
             );
         }
 
-        // Handle remote URL fallbacks.
-        if (null !== $fallbackRemoteUrl) {
-            $event->appendBlock(
-                <<< LIQ
-                remote_url = {$fallbackRemoteUrl}
-                radio = fallback(id="fallback_remote_url", track_sensitive = false, [remote_url, radio])
-                LIQ
-            );
-        }
-
         $requestsQueueName = LiquidsoapQueues::Requests->value;
         $interruptingQueueName = LiquidsoapQueues::Interrupting->value;
 
@@ -477,25 +449,10 @@ final class ConfigWriter implements EventSubscriberInterface
             radio = fallback(id="requests_fallback", track_sensitive = true, [requests, radio])
 
             interrupting_queue = request.queue(id="{$interruptingQueueName}", timeout=settings.azuracast.request_timeout())
+            azuracast.add_push_remote_command(interrupting_queue)
             radio = fallback(id="interrupting_fallback", track_sensitive = false, [interrupting_queue, radio])
             LIQ
         );
-
-        if (!empty($scheduleSwitchesRemoteUrl)) {
-            $event->appendLines(['# Remote URL Schedule Switches']);
-
-            foreach (array_chunk($scheduleSwitchesRemoteUrl, 168, true) as $scheduleSwitchesChunk) {
-                $scheduleSwitchesChunk[] = '({true}, radio)';
-                $event->appendLines(
-                    [
-                        sprintf(
-                            'radio = switch(id="schedule_switch", track_sensitive=false, [ %s ])',
-                            implode(', ', $scheduleSwitchesChunk)
-                        ),
-                    ]
-                );
-            }
-        }
     }
 
     public function writeCrossfadeConfiguration(WriteLiquidsoapConfiguration $event): void
@@ -1090,10 +1047,8 @@ final class ConfigWriter implements EventSubscriberInterface
     /**
      * Given a scheduled playlist, return the time criteria that Liquidsoap can use to determine when to play it.
      */
-    private function getScheduledPlaylistPlayTime(
-        WriteLiquidsoapConfiguration $event,
-        StationSchedule $playlistSchedule
-    ): string {
+    private function getScheduledPlaylistPlayTime(StationSchedule $playlistSchedule): string
+    {
         $startTime = $playlistSchedule->start_time;
         $endTime = $playlistSchedule->end_time;
 
@@ -1123,6 +1078,14 @@ final class ConfigWriter implements EventSubscriberInterface
                 $playTimes[1] = '(' . implode(' or ', $nextPlayDays) . ') and ' . $playTimes[1];
             }
 
+            if (self::hasScheduleDateRange($playlistSchedule)) {
+                $dateRangeFunctionName = self::getScheduleDateRangeFunctionName($playlistSchedule);
+                $nextDayDateRangeFunctionName = self::getScheduleNextDayDateRangeFunctionName($playlistSchedule);
+
+                $playTimes[0] = "{$dateRangeFunctionName}() and {$playTimes[0]}";
+                $playTimes[1] = "{$nextDayDateRangeFunctionName}() and {$playTimes[1]}";
+            }
+
             return '(' . implode(') or (', $playTimes) . ')';
         }
 
@@ -1141,52 +1104,9 @@ final class ConfigWriter implements EventSubscriberInterface
             $playTime = '(' . implode(' or ', $playDays) . ') and ' . $playTime;
         }
 
-        // Handle start-date and end-date boundaries.
-        $startDate = $playlistSchedule->start_date;
-        $endDate = $playlistSchedule->end_date;
-
-        if (!empty($startDate) || !empty($endDate)) {
-            $tzObject = $event->getStation()->getTimezoneObject();
-
-            $customFunctionBody = [];
-
-            $scheduleMethod = 'schedule_' . $playlistSchedule->id . '_date_range';
-            $customFunctionBody[] = 'def ' . $scheduleMethod . '() =';
-
-            $conditions = [];
-
-            if (!empty($startDate)) {
-                $startDateObj = CarbonImmutable::createFromFormat('Y-m-d', $startDate, $tzObject);
-
-                if (null !== $startDateObj) {
-                    $startDateObj = $startDateObj->setTime(0, 0);
-
-                    $customFunctionBody[] = '    # ' . $startDateObj->__toString();
-                    $customFunctionBody[] = '    range_start = ' . $startDateObj->getTimestamp() . '.';
-                    $conditions[] = 'range_start <= current_time';
-                }
-            }
-
-            if (!empty($endDate)) {
-                $endDateObj = CarbonImmutable::createFromFormat('Y-m-d', $endDate, $tzObject);
-
-                if (null !== $endDateObj) {
-                    $endDateObj = $endDateObj->setTime(23, 59, 59);
-
-                    $customFunctionBody[] = '    # ' . $endDateObj->__toString();
-                    $customFunctionBody[] = '    range_end = ' . $endDateObj->getTimestamp() . '.';
-
-                    $conditions[] = 'current_time <= range_end';
-                }
-            }
-
-            $customFunctionBody[] = '    current_time = time()';
-            $customFunctionBody[] = '    result = (' . implode(' and ', $conditions) . ')';
-            $customFunctionBody[] = '    result';
-            $customFunctionBody[] = 'end';
-            $event->appendLines($customFunctionBody);
-
-            $playTime = $scheduleMethod . '() and ' . $playTime;
+        if (self::hasScheduleDateRange($playlistSchedule)) {
+            $dateRangeFunctionName = self::getScheduleDateRangeFunctionName($playlistSchedule);
+            $playTime = "{$dateRangeFunctionName}() and {$playTime}";
         }
 
         return $playTime;
@@ -1463,15 +1383,17 @@ final class ConfigWriter implements EventSubscriberInterface
             return false;
         }
 
+        // All other remote URLs play through the AutoDJ queue.
+        if ($playlist->source === PlaylistSources::RemoteUrl) {
+            return ($station->backend_config->use_manual_autodj || $playlist->type === PlaylistTypes::Advanced)
+                && $playlist->remote_url !== null;
+        }
+
         if ($backendConfig->write_playlists_to_liquidsoap) {
             return true;
         }
 
         if ($station->backend_config->use_manual_autodj) {
-            return true;
-        }
-
-        if (PlaylistSources::Songs !== $playlist->source) {
             return true;
         }
 
@@ -1485,5 +1407,165 @@ final class ConfigWriter implements EventSubscriberInterface
         }
 
         return false;
+    }
+
+    private function writeScheduleDateRangeFunctions(
+        WriteLiquidsoapConfiguration $event,
+        StationSchedule $playlistSchedule
+    ): void {
+        if (!self::hasScheduleDateRange($playlistSchedule)) {
+            return;
+        }
+
+        $this->writeDateRangeFunction(
+            $event,
+            $playlistSchedule,
+            self::getScheduleDateRangeFunctionName($playlistSchedule),
+            dayOffset: 0
+        );
+
+        $isOvernight = $playlistSchedule->start_time > $playlistSchedule->end_time;
+        if ($isOvernight) {
+            $this->writeDateRangeFunction(
+                $event,
+                $playlistSchedule,
+                self::getScheduleNextDayDateRangeFunctionName($playlistSchedule),
+                dayOffset: 1
+            );
+        }
+    }
+
+    private function writeDateRangeFunction(
+        WriteLiquidsoapConfiguration $event,
+        StationSchedule $playlistSchedule,
+        string $functionName,
+        int $dayOffset
+    ): void {
+        $startDate = $playlistSchedule->start_date;
+        $endDate = $playlistSchedule->end_date;
+        $tzObject = $event->getStation()->getTimezoneObject();
+
+        $customFunctionBody = ["def {$functionName}() ="];
+
+        $conditions = [];
+
+        if (!empty($startDate)) {
+            $startDateObj = CarbonImmutable::createFromFormat('Y-m-d', $startDate, $tzObject);
+
+            if ($startDateObj !== null) {
+                $startDateObj = $startDateObj->addDays($dayOffset)->setTime(0, 0);
+
+                $customFunctionBody[] = "    # {$startDateObj}";
+                $customFunctionBody[] = "    range_start = {$startDateObj->getTimestamp()}.";
+                $conditions[] = 'range_start <= current_time';
+            }
+        }
+
+        if (!empty($endDate)) {
+            $endDateObj = CarbonImmutable::createFromFormat('Y-m-d', $endDate, $tzObject);
+
+            if ($endDateObj !== null) {
+                $endDateObj = $endDateObj->addDays($dayOffset)->setTime(23, 59, 59);
+
+                $customFunctionBody[] = "    # {$endDateObj}";
+                $customFunctionBody[] = "    range_end = {$endDateObj->getTimestamp()}.";
+
+                $conditions[] = 'current_time <= range_end';
+            }
+        }
+
+        $condition = implode(' and ', $conditions);
+
+        $customFunctionBody[] = '    current_time = time()';
+        $customFunctionBody[] = "    result = ({$condition})";
+        $customFunctionBody[] = '    result';
+        $customFunctionBody[] = 'end';
+        $event->appendLines($customFunctionBody);
+    }
+
+    private static function hasScheduleDateRange(StationSchedule $playlistSchedule): bool
+    {
+        return !empty($playlistSchedule->start_date) || !empty($playlistSchedule->end_date);
+    }
+
+    private static function getScheduleDateRangeFunctionName(StationSchedule $playlistSchedule): string
+    {
+        return "schedule_{$playlistSchedule->id}_date_range";
+    }
+
+    private static function getScheduleNextDayDateRangeFunctionName(StationSchedule $playlistSchedule): string
+    {
+        return "schedule_{$playlistSchedule->id}_next_day_date_range";
+    }
+
+    private function getRemoteUrlDueTime(StationPlaylist $playlist): ?string
+    {
+        $scheduledPlayTimes = $playlist->schedule_items->map(
+            fn(StationSchedule $scheduleItem): string => $this->getScheduledPlaylistPlayTime($scheduleItem)
+        )->getValues();
+
+        return match ($playlist->type) {
+            PlaylistTypes::Standard => ($scheduledPlayTimes !== [])
+                ? self::joinPlayTimes($scheduledPlayTimes)
+                : null,
+
+            PlaylistTypes::OncePerHour => $this->getRemoteUrlHourlyDueTime($playlist, $scheduledPlayTimes),
+
+            default => null,
+        };
+    }
+
+    private function getRemoteUrlSourceLine(
+        string $playlistVarName,
+        StationPlaylist $playlist,
+        ?string $dueTime
+    ): string {
+        $sourceId = self::toRawString($playlistVarName);
+
+        if ($dueTime === null) {
+            return "{$playlistVarName} = azuracast.remote_url_rotation(id={$sourceId}, {$playlist->id})";
+        }
+
+        $stopAtEnd = $this->isRemoteUrlScheduleBlock($playlist) ? 'true' : 'false';
+        $arguments = "id={$sourceId}, stop_at_end={$stopAtEnd}, {$playlist->id}, { {$dueTime} }";
+
+        return "{$playlistVarName} = azuracast.remote_url_when({$arguments})";
+    }
+
+    /**
+     * @param list<string> $scheduledPlayTimes
+     */
+    private function getRemoteUrlHourlyDueTime(StationPlaylist $playlist, array $scheduledPlayTimes): string
+    {
+        $minutePlayTime = "{$playlist->play_per_hour_minute}m";
+
+        if ($scheduledPlayTimes === []) {
+            return $minutePlayTime;
+        }
+
+        return self::joinPlayTimes(
+            array_map(
+                static fn(string $scheduledPlayTime): string => "({$minutePlayTime}) and ({$scheduledPlayTime})",
+                $scheduledPlayTimes
+            )
+        );
+    }
+
+    private function isRemoteUrlScheduleBlock(StationPlaylist $playlist): bool
+    {
+        return $playlist->type === PlaylistTypes::Standard
+            && $playlist->schedule_items->exists(
+                static fn(int $key, StationSchedule $scheduleItem): bool => !$scheduleItem->isPlayOnce()
+            );
+    }
+
+    /**
+     * @param list<string> $playTimes
+     */
+    private static function joinPlayTimes(array $playTimes): string
+    {
+        $joinedPlayTimes = implode(') or (', $playTimes);
+
+        return "({$joinedPlayTimes})";
     }
 }

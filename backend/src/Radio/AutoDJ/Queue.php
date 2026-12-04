@@ -12,6 +12,7 @@ use App\Entity\Repository\StationQueueRepository;
 use App\Entity\Station;
 use App\Entity\StationQueue;
 use App\Event\Radio\BuildQueue;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlayDuration;
 use App\Utilities\Time;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -32,7 +33,8 @@ final class Queue
         private readonly StationQueueRepository $queueRepo,
         private readonly StationPlaylistMediaRepository $spmRepo,
         private readonly Scheduler $scheduler,
-        private readonly QueueLogCache $queueLogCache
+        private readonly QueueLogCache $queueLogCache,
+        private readonly RemotePlayDuration $remotePlayDuration
     ) {
     }
 
@@ -249,6 +251,12 @@ final class Queue
         return $nextSongs;
     }
 
+    public function rebuildUpcomingQueue(Station $station): void
+    {
+        $this->queueRepo->clearUpcomingQueue($station);
+        $this->buildQueue($station);
+    }
+
     private function addDurationToTime(
         Station $station,
         DateTimeInterface $now,
@@ -275,6 +283,13 @@ final class Queue
         }
 
         if (!$playlist->is_enabled) {
+            return false;
+        }
+
+        if (
+            $queueRow->is_remote
+            && !$this->remotePlayDuration->hasMinimumPlayTimeAt($playlist, $expectedPlayTime)
+        ) {
             return false;
         }
 

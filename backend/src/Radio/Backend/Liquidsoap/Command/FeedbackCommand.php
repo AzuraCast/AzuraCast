@@ -6,8 +6,10 @@ namespace App\Radio\Backend\Liquidsoap\Command;
 
 use App\Cache\NowPlayingCache;
 use App\Container\EntityManagerAwareTrait;
+use App\Entity\Enums\PlaylistSources;
 use App\Entity\Repository\SongHistoryRepository;
 use App\Entity\Repository\StationPlaylistMediaRepository;
+use App\Entity\Repository\StationPlaylistRepository;
 use App\Entity\Repository\StationQueueRepository;
 use App\Entity\Song;
 use App\Entity\SongHistory;
@@ -15,18 +17,28 @@ use App\Entity\Station;
 use App\Entity\StationMedia;
 use App\Entity\StationPlaylist;
 use App\Entity\StationQueue;
+use App\Radio\AutoDJ\Queue;
+use App\Radio\AutoDJ\RemoteUrl\RemotePlayDuration;
+use App\Utilities\Time;
 use App\Utilities\Types;
+use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 
 final class FeedbackCommand extends AbstractCommand
 {
     use EntityManagerAwareTrait;
 
+    private const int LAST_REMOTE_QUEUE_ROW_TTL_SECONDS = 86400;
+
     public function __construct(
         private readonly StationQueueRepository $queueRepo,
+        private readonly StationPlaylistRepository $playlistRepo,
         private readonly StationPlaylistMediaRepository $spmRepo,
         private readonly SongHistoryRepository $historyRepo,
-        private readonly NowPlayingCache $nowPlayingCache
+        private readonly NowPlayingCache $nowPlayingCache,
+        private readonly CacheInterface $cache,
+        private readonly Queue $queue,
+        private readonly RemotePlayDuration $remotePlayDuration
     ) {
     }
 
@@ -53,12 +65,18 @@ final class FeedbackCommand extends AbstractCommand
             $payload
         );
 
+        $previousSong = $station->current_song;
+
         // Process extra metadata sent by Liquidsoap (if it exists).
         $historyRow = $this->getSongHistory($station, $payload);
         $this->em->persist($historyRow);
 
         $this->historyRepo->changeCurrentSong($station, $historyRow);
         $this->em->flush();
+
+        if ($this->hasRemoteItemEndedEarly($previousSong)) {
+            $this->queue->rebuildUpcomingQueue($station);
+        }
 
         $this->nowPlayingCache->forceUpdate($station);
         return true;
@@ -69,23 +87,7 @@ final class FeedbackCommand extends AbstractCommand
         array $payload
     ): SongHistory {
         if (empty($payload['media_id'])) {
-            if (empty($payload['artist']) && empty($payload['title'])) {
-                throw new RuntimeException('No payload provided.');
-            }
-
-            $newSong = Song::createFromArray([
-                'artist' => $payload['artist'] ?? '',
-                'title' => $payload['title'] ?? '',
-            ]);
-
-            if (!$this->historyRepo->isDifferentFromCurrentSong($station, $newSong)) {
-                throw new RuntimeException('Song is not different from current song.');
-            }
-
-            return new SongHistory(
-                $station,
-                $newSong
-            );
+            return $this->getSongHistoryWithoutMedia($station, $payload);
         }
 
         $media = $this->em->find(StationMedia::class, $payload['media_id']);
@@ -147,5 +149,96 @@ final class FeedbackCommand extends AbstractCommand
         }
 
         return $history;
+    }
+
+    private function getSongHistoryWithoutMedia(
+        Station $station,
+        array $payload
+    ): SongHistory {
+        $remoteQueueRow = $this->findRemoteQueueRow($station, $payload);
+        if ($remoteQueueRow !== null) {
+            return $this->getRemoteSongHistory($station, $remoteQueueRow);
+        }
+
+        if (empty($payload['artist']) && empty($payload['title'])) {
+            throw new RuntimeException('No payload provided.');
+        }
+
+        $newSong = Song::createFromArray([
+            'artist' => $payload['artist'] ?? '',
+            'title' => $payload['title'] ?? '',
+        ]);
+
+        if (!$this->historyRepo->isDifferentFromCurrentSong($station, $newSong)) {
+            throw new RuntimeException('Song is not different from current song.');
+        }
+
+        $history = new SongHistory(
+            $station,
+            $newSong
+        );
+
+        $history->playlist = $this->findStationPlaylist($station, $payload);
+
+        return $history;
+    }
+
+    private function findRemoteQueueRow(Station $station, array $payload): ?StationQueue
+    {
+        $queueRowId = Types::intOrNull($payload['sq_id'] ?? null);
+        if ($queueRowId === null) {
+            return null;
+        }
+
+        $queueRow = $this->queueRepo->findForStation($queueRowId, $station);
+
+        return ($queueRow !== null && $queueRow->is_remote) ? $queueRow : null;
+    }
+
+    private function getRemoteSongHistory(Station $station, StationQueue $remoteQueueRow): SongHistory
+    {
+        // Consecutive items of a remote URL playlist have the same title but different queue rows
+        $cacheKey = "liquidsoap_feedback.remote_sq_id.{$station->id}";
+        if ($this->cache->get($cacheKey) === $remoteQueueRow->id) {
+            throw new RuntimeException('Remote URL item is already the current song.');
+        }
+
+        $this->cache->set(
+            $cacheKey,
+            $remoteQueueRow->id,
+            self::LAST_REMOTE_QUEUE_ROW_TTL_SECONDS
+        );
+
+        $this->queueRepo->trackPlayed($station, $remoteQueueRow);
+
+        return SongHistory::fromQueue($remoteQueueRow);
+    }
+
+    private function findStationPlaylist(Station $station, array $payload): ?StationPlaylist
+    {
+        $playlistId = Types::intOrNull($payload['playlist_id'] ?? null);
+        if ($playlistId === null) {
+            return null;
+        }
+
+        return $this->playlistRepo->findForStation($playlistId, $station);
+    }
+
+    private function hasRemoteItemEndedEarly(?SongHistory $previousSong): bool
+    {
+        $playlist = $previousSong?->playlist;
+        if ($playlist === null || $playlist->source !== PlaylistSources::RemoteUrl) {
+            return false;
+        }
+
+        if ($previousSong->duration === null) {
+            return false;
+        }
+
+        $now = Time::nowUtc();
+        $plannedEndTimestamp = $previousSong->timestamp_start->getTimestamp() + (int) $previousSong->duration;
+
+        return ($plannedEndTimestamp - $now->getTimestamp()) > RemotePlayDuration::MIN_PLAY_SECONDS
+            && $this->remotePlayDuration->hasScheduleBlockWithMinimumPlayTimeAt($playlist, $now);
     }
 }

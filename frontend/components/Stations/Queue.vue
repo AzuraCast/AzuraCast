@@ -41,16 +41,19 @@
                 </div>
             </template>
             <template #cell(song_title)="row">
-                <div v-if="row.item.autodj_custom_uri">
-                    {{ row.item.autodj_custom_uri }}
-                </div>
-                <div v-else-if="row.item.song.title">
+                <div v-if="row.item.song.title">
                     <b>{{ row.item.song.title }}</b><br>
                     {{ row.item.song.artist }}
                 </div>
                 <div v-else>
                     {{ row.item.song.text }}
                 </div>
+                <small
+                    v-if="row.item.autodj_custom_uri"
+                    class="text-muted text-break d-block"
+                >
+                    {{ row.item.autodj_custom_uri }}
+                </small>
             </template>
             <template #cell(played_at)="row">
                 {{ formatTimestampAsTime(row.item.played_at) }}<br>

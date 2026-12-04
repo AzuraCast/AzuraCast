@@ -55,7 +55,7 @@ final class NextSongAction implements SingleActionInterface
 
         $nextSongAnnotated = $this->annotations->annotateNextSong(
             $request->getStation()
-        );
+        )->buildAnnotations();
 
         $this->logger->info('Annotated next song', [
             'annotation' => $nextSongAnnotated,

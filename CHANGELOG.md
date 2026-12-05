@@ -7,6 +7,10 @@ release channel, you can take advantage of these new features and fixes.
 
 ## Code Quality/Technical Changes
 
+- Updated to Liquidsoap 2.4.7.
+    - Liquidsoap now checks the server certificate when broadcasting to a remote relay over HTTPS.
+    - Relays whose certificate does not match their host will no longer connect.
+
 - Minor change to prevent newlines in annotations sent to Liquidsoap.
 
 - DJ/Streamer usernames cannot have slashes in them.

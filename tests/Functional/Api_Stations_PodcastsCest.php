@@ -13,7 +13,6 @@ use FunctionalTester;
 class Api_Stations_PodcastsCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function managePodcasts(FunctionalTester $I): void
@@ -83,7 +82,6 @@ class Api_Stations_PodcastsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function switchPlaylistPodcastToManual(FunctionalTester $I): void

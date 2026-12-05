@@ -9,7 +9,6 @@ use FunctionalTester;
 class Api_Frontend_AccountCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function checkAccount(FunctionalTester $I): void

@@ -13,7 +13,6 @@ use FunctionalTester;
 class Api_Stations_PlaylistsCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function managePlaylists(FunctionalTester $I): void
@@ -39,7 +38,6 @@ class Api_Stations_PlaylistsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function filterPlaylists(FunctionalTester $I): void
@@ -210,7 +208,6 @@ class Api_Stations_PlaylistsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function rejectInvalidPlaylistFilters(FunctionalTester $I): void
@@ -231,7 +228,6 @@ class Api_Stations_PlaylistsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function savePreserveQueueOnRecursiveResetOfMembers(FunctionalTester $I): void
@@ -329,7 +325,6 @@ class Api_Stations_PlaylistsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function flagParentGroupsThatAvoidDuplicates(FunctionalTester $I): void

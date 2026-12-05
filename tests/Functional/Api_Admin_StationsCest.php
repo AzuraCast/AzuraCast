@@ -10,7 +10,6 @@ use FunctionalTester;
 class Api_Admin_StationsCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function manageStations(FunctionalTester $I): void

@@ -9,7 +9,6 @@ use FunctionalTester;
 class Frontend_IndexCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function seeHomepage(FunctionalTester $I): void

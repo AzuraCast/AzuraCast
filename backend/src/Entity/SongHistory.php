@@ -90,6 +90,9 @@ final class SongHistory implements
     #[ORM\Column(type: 'datetime_immutable', precision: 6)]
     public readonly DateTimeImmutable $timestamp_start;
 
+    #[ORM\Column(type: 'datetime_immutable', precision: 6, nullable: true)]
+    public ?DateTimeImmutable $timestamp_schedule_start = null;
+
     #[ORM\Column(type: 'float', nullable: true)]
     public ?float $duration = null;
 
@@ -230,6 +233,7 @@ final class SongHistory implements
         $sh->playlist = $queue->playlist;
         $sh->playlist_chain = $queue->playlist_chain;
         $sh->duration = $queue->duration;
+        $sh->timestamp_schedule_start = $queue->timestamp_schedule_start;
         $sh->updateVisibility();
 
         return $sh;

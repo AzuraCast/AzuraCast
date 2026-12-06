@@ -369,6 +369,78 @@ final class Scheduler
     ): bool {
         $now = Time::nowInTimezone($tz, $now);
 
+        return array_any(
+            $this->getSchedulePeriods($schedule, $tz, $now),
+            fn($dateRange) => $this->shouldPlayInSchedulePeriod($schedule, $dateRange, $now, $excludeSpecialRules)
+        );
+    }
+
+    /**
+     * Return the latest start of the given playlists' active schedule windows.
+     * The playlists are only active together once all of them are.
+     *
+     * Returns null if none of them has an active schedule window.
+     *
+     * @param list<StationPlaylist> $playlists
+     */
+    public function getLatestActiveScheduleWindowStart(
+        array $playlists,
+        DateTimeImmutable $at
+    ): ?CarbonImmutable {
+        $latestWindowStart = null;
+
+        foreach ($playlists as $playlist) {
+            $windowStart = $this->getActiveScheduleWindowStart($playlist, $at);
+
+            if (
+                $windowStart !== null
+                && ($latestWindowStart === null || $windowStart->greaterThan($latestWindowStart))
+            ) {
+                $latestWindowStart = $windowStart;
+            }
+        }
+
+        return $latestWindowStart;
+    }
+
+    /**
+     * Return the earliest start of the given playlist's active schedule windows.
+     * The playlist is active as soon as one of them is.
+     *
+     * Returns null if it has no active schedule window.
+     */
+    private function getActiveScheduleWindowStart(
+        StationPlaylist $playlist,
+        DateTimeImmutable $at
+    ): ?CarbonImmutable {
+        $tz = $playlist->station->getTimezoneObject();
+        $at = Time::nowInTimezone($tz, $at);
+
+        $windowStart = null;
+
+        foreach ($playlist->schedule_items as $scheduleItem) {
+            foreach ($this->getSchedulePeriods($scheduleItem, $tz, $at) as $dateRange) {
+                // Using "excludeSpecialRules" to prevent resetting queues as side effect of this check
+                if (
+                    $this->shouldPlayInSchedulePeriod($scheduleItem, $dateRange, $at, excludeSpecialRules: true)
+                    && ($windowStart === null || $dateRange->start->lessThan($windowStart))
+                ) {
+                    $windowStart = $dateRange->start;
+                }
+            }
+        }
+
+        return $windowStart;
+    }
+
+    /**
+     * @return DateRange[]
+     */
+    private function getSchedulePeriods(
+        StationSchedule $schedule,
+        DateTimeZone $tz,
+        DateTimeImmutable $now
+    ): array {
         $startTime = StationSchedule::getDateTime($schedule->start_time, $tz, $now);
         $endTime = StationSchedule::getDateTime($schedule->end_time, $tz, $now);
 
@@ -411,10 +483,7 @@ final class Scheduler
             );
         }
 
-        return array_any(
-            $comparePeriods,
-            fn($dateRange) => $this->shouldPlayInSchedulePeriod($schedule, $dateRange, $now, $excludeSpecialRules)
-        );
+        return $comparePeriods;
     }
 
     private function shouldPlayInSchedulePeriod(

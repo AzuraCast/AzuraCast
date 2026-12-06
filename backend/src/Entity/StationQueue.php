@@ -104,6 +104,11 @@ final class StationQueue implements
         set (DateTimeImmutable|string|null $value) => Time::toNullableUtcCarbonImmutable($value);
     }
 
+    #[ORM\Column(type: 'datetime_immutable', precision: 6, nullable: true)]
+    public ?DateTimeImmutable $timestamp_schedule_start = null {
+        set (DateTimeImmutable|string|null $value) => Time::toNullableUtcCarbonImmutable($value);
+    }
+
     #[ORM\Column(type: 'float', nullable: true)]
     public ?float $duration = null;
 

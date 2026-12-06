@@ -867,6 +867,24 @@ final class QueueBuilder implements EventSubscriberInterface
             ),
         };
 
+        // Tracks from a group already have the window start from the full chain
+        if ($playlist->source !== PlaylistSources::Playlists) {
+            $selectedTracks = ($selectedTracksResult instanceof StationQueue)
+                ? [$selectedTracksResult]
+                : ($selectedTracksResult ?? []);
+
+            if ($selectedTracks !== []) {
+                $scheduleWindowStart = $this->scheduler->getLatestActiveScheduleWindowStart(
+                    $playlistChain,
+                    $event->getExpectedPlayTime()
+                );
+
+                foreach ($selectedTracks as $selectedTrack) {
+                    $selectedTrack->timestamp_schedule_start = $scheduleWindowStart;
+                }
+            }
+        }
+
         return $selectedTracksResult ?: null;
     }
 

@@ -14,12 +14,12 @@ use App\Entity\Api\Status;
 use App\Entity\Repository\StationPlaylistFolderRepository;
 use App\Entity\Repository\StationPlaylistMediaRepository;
 use App\Entity\StationMedia;
-use App\Entity\StationPlaylist;
 use App\Exception\CannotProcessMediaException;
 use App\Exception\StorageLocationFullException;
 use App\Flysystem\Normalizer\WhitespacePathNormalizer;
 use App\Http\Response;
 use App\Http\ServerRequest;
+use App\Media\BatchUtilities;
 use App\Media\MediaProcessor;
 use App\OpenApi;
 use App\Service\Flow;
@@ -58,7 +58,8 @@ final class FlowUploadAction implements SingleActionInterface
         private readonly StationPlaylistMediaRepository $spmRepo,
         private readonly StationPlaylistFolderRepository $spfRepo,
         private readonly MediaListCache $mediaListCache,
-        private readonly WhitespacePathNormalizer $pathNormalizer
+        private readonly WhitespacePathNormalizer $pathNormalizer,
+        private readonly BatchUtilities $batchUtilities
     ) {
     }
 
@@ -112,6 +113,8 @@ final class FlowUploadAction implements SingleActionInterface
             return $response->withJson(Error::fromException($e));
         }
 
+        $affectedPlaylistIds = [];
+
         if ($stationMedia instanceof StationMedia) {
             if (!empty($allParams['searchPhrase'])) {
                 // If the user is looking at a playlist's contents, add uploaded media to that playlist.
@@ -123,6 +126,8 @@ final class FlowUploadAction implements SingleActionInterface
                 if (null !== $playlist) {
                     $this->spmRepo->addMediaToPlaylist($stationMedia, $playlist);
                     $this->em->flush();
+
+                    $affectedPlaylistIds[] = $playlist->id;
                 }
             } elseif (!empty($currentDir)) {
                 // If the user is viewing a regular directory, check for playlists assigned to the directory and assign
@@ -136,6 +141,8 @@ final class FlowUploadAction implements SingleActionInterface
                             playlist: $folder->playlist,
                             folder: $folder
                         );
+
+                        $affectedPlaylistIds[] = $folder->playlist->id;
                     }
 
                     $this->em->flush();
@@ -146,6 +153,8 @@ final class FlowUploadAction implements SingleActionInterface
         $mediaStorage->addStorageUsed($uploadedSize);
         $this->em->persist($mediaStorage);
         $this->em->flush();
+
+        $this->batchUtilities->writePlaylistChanges($affectedPlaylistIds);
 
         $this->mediaListCache->clearCache($mediaStorage);
 

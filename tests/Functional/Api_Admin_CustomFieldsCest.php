@@ -9,7 +9,6 @@ use FunctionalTester;
 class Api_Admin_CustomFieldsCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function manageCustomFields(FunctionalTester $I): void
@@ -29,7 +28,6 @@ class Api_Admin_CustomFieldsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function rejectsInvalidLinkedTags(FunctionalTester $I): void
@@ -58,7 +56,6 @@ class Api_Admin_CustomFieldsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function storesKnownLinkedTagsByCanonicalName(FunctionalTester $I): void
@@ -101,7 +98,6 @@ class Api_Admin_CustomFieldsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function providesKnownTagAliasesToTheEditor(FunctionalTester $I): void

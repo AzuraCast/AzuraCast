@@ -374,6 +374,34 @@ final class StationQueueScheduleStartCest extends CestAbstract
     /**
      * @before setupComplete
      */
+    public function groupTrackAfterIntroSentAtEarlyTrackStartKeepsGroupTogether(FunctionalTester $I): void
+    {
+        $I->wantTo('Continue a group after its intro is sent at the moment an earlier track starts early.');
+
+        $this->seedProgramGroup(scheduleStart: 2204, scheduleEnd: 2304);
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        // Liquidsoap also fetches the filler, so two sent tracks wait while the current one plays
+        CarbonImmutable::setTestNow($this->at('21:53:00'));
+        $this->sendNextTrack();
+        $this->buildQueue();
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Filler 1', '22:03:50 Program Intro'],
+            $this->upcomingQueue()
+        );
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12, sendsNextTrack: true);
+
+        $I->assertSame(
+            ['21:59:38 Filler 1', '22:03:38 Program Intro', '22:03:43 Program Song 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
     public function programAfterSkippedLongTrackStartsWithinItsSchedule(FunctionalTester $I): void
     {
         $I->wantTo('Start a program within its schedule after a long track followed by fillers is skipped.');

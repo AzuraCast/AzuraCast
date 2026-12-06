@@ -25,6 +25,7 @@ use App\Entity\StationQueue;
 use App\Event\Radio\BuildQueue;
 use App\Radio\PlaylistParser;
 use App\Utilities\UserUrlFilter;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Doctrine\Common\Collections\Collection;
 use GuzzleHttp\Client;
@@ -76,15 +77,15 @@ final class QueueBuilder implements EventSubscriberInterface
     {
         $this->logger->info('AzuraCast AutoDJ is calculating the next song to play...');
 
-        $station = $event->getStation();
+        $context = $event->getContext();
 
-        $activePlaylistsByType = $this->assembleActivePlaylistsByType($event, $station->playlists);
+        $activePlaylistsByType = $this->assembleActivePlaylistsByType($context, $context->station->playlists);
         if (empty($activePlaylistsByType)) {
             $this->logger->warning('No valid playlists detected. Skipping AutoDJ calculations.');
             return;
         }
 
-        $recentSongHistoryForDuplicatePrevention = $this->getRecentSongHistory($event);
+        $recentSongHistoryForDuplicatePrevention = $this->getRecentSongHistory($context);
 
         $this->logger->debug(
             'AutoDJ recent song playback history',
@@ -104,7 +105,7 @@ final class QueueBuilder implements EventSubscriberInterface
             return;
         };
 
-        if ($event->isInterrupting()) {
+        if ($context->isInterrupting) {
             $this->logger->info('No interrupting tracks to play.');
         } else {
             $this->logger->error('No playable tracks were found.');
@@ -117,7 +118,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return PlaylistsBySchedulingType
      */
     private function assembleActivePlaylistsByType(
-        BuildQueue $event,
+        BuildQueueContext $context,
         Collection $playlists
     ): array {
         $activePlaylistsByType = [];
@@ -127,13 +128,13 @@ final class QueueBuilder implements EventSubscriberInterface
                 // Members only join the general rotation while no ancestor group's schedule covers it
                 if (
                     $playlist->schedule_items->count() === 0
-                    || $this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $event->getExpectedPlayTime())
+                    || $this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $context->expectedPlayTime)
                 ) {
                     continue;
                 }
             }
 
-            if ($playlist->isPlayable($event->isInterrupting())) {
+            if ($playlist->isPlayable($context->isInterrupting)) {
                 $type = $playlist->type->value;
 
                 $subType = ($playlist->schedule_items->count() > 0) ? 'scheduled' : 'unscheduled';
@@ -144,10 +145,10 @@ final class QueueBuilder implements EventSubscriberInterface
         return $activePlaylistsByType;
     }
 
-    private function getRecentSongHistory(BuildQueue $event): RecentSongHistory
+    private function getRecentSongHistory(BuildQueueContext $context): RecentSongHistory
     {
-        $station = $event->getStation();
-        $expectedPlayTime = $event->getExpectedPlayTime();
+        $station = $context->station;
+        $expectedPlayTime = $context->expectedPlayTime;
 
         $timeRange = $station->backend_config->duplicate_prevention_time_range;
         $artistTimeRange = $station->backend_config->getDuplicatePreventionArtistTimeRange();
@@ -267,7 +268,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return list<StationQueue> Selected queue entries, empty if no member returned a playable track
      */
     private function playSongFromPlaylistGroup(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlistGroup,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates = false,
@@ -277,7 +278,7 @@ final class QueueBuilder implements EventSubscriberInterface
         $memberAvoidsDuplicates = $ancestorAvoidsDuplicates || $playlistGroup->avoid_duplicates;
 
         $entries = $this->playQueueOfPlaylistGroup(
-            $event,
+            $context,
             $playlistGroup,
             $recentSongHistory,
             $allowDuplicates,
@@ -291,7 +292,7 @@ final class QueueBuilder implements EventSubscriberInterface
 
         $isScheduledToLoopOnce = $this->scheduler->isPlaylistScheduledToLoopOnceAt(
             $playlistGroup,
-            $event->getExpectedPlayTime()
+            $context->expectedPlayTime
         );
 
         // Start a new cycle so a cycle ending in schedule skip does not hand this slot to general rotation
@@ -299,7 +300,7 @@ final class QueueBuilder implements EventSubscriberInterface
             $this->spRepo->resetPlaylistGroupQueue($playlistGroup);
 
             $entries = $this->playQueueOfPlaylistGroup(
-                $event,
+                $context,
                 $playlistGroup,
                 $recentSongHistory,
                 $allowDuplicates,
@@ -335,7 +336,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return ?list<StationQueue> Null if skipped by its own schedule, empty if no track was found
      */
     private function playQueueOfPlaylistGroup(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlistGroup,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates,
@@ -344,7 +345,7 @@ final class QueueBuilder implements EventSubscriberInterface
     ): ?array {
         return $playlistGroup->backendMerge()
             ? $this->playBlockFromPlaylistGroup(
-                $event,
+                $context,
                 $playlistGroup,
                 $recentSongHistory,
                 $allowDuplicates,
@@ -352,7 +353,7 @@ final class QueueBuilder implements EventSubscriberInterface
                 $playlistChain
             )
             : $this->playPassOfPlaylistGroup(
-                $event,
+                $context,
                 $playlistGroup,
                 $recentSongHistory,
                 $allowDuplicates,
@@ -369,7 +370,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return ?list<StationQueue> Null if skipped by its own schedule, empty if no track was found
      */
     private function playPassOfPlaylistGroup(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlistGroup,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates,
@@ -382,7 +383,7 @@ final class QueueBuilder implements EventSubscriberInterface
 
         foreach ($groupQueue as $selectedStationPlaylistGroup) {
             $memberEntries = $this->playGroupMember(
-                $event,
+                $context,
                 $playlistGroup,
                 $selectedStationPlaylistGroup,
                 $recentSongHistory,
@@ -408,24 +409,31 @@ final class QueueBuilder implements EventSubscriberInterface
      * Try to play the given group member and update its rotation state.
      *
      * @param list<StationPlaylist> $playlistChain Group chain up to and including this group
+     * @param ?DateTimeImmutable $memberPlayTime The member's start if it is later than the group's
      *
      * @return ?list<StationQueue> Null if skipped by its own schedule, empty if no track was found
      */
     private function playGroupMember(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlistGroup,
         StationPlaylistGroup $selectedStationPlaylistGroup,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates,
         bool $memberAvoidsDuplicates,
-        array $playlistChain
+        array $playlistChain,
+        ?DateTimeImmutable $memberPlayTime = null
     ): ?array {
-        $expectedPlayTime = $event->getExpectedPlayTime();
+        $groupPlayTime = $context->expectedPlayTime;
+
+        $memberContext = ($memberPlayTime === null)
+            ? $context
+            : $context->withExpectedPlayTime($memberPlayTime);
+
         $selectedPlaylist = $selectedStationPlaylistGroup->playlist;
 
-        if (!$this->scheduler->shouldPlaylistPlayNow($selectedPlaylist, $expectedPlayTime)) {
+        if (!$this->scheduler->shouldPlaylistPlayNow($selectedPlaylist, $memberContext->expectedPlayTime)) {
             $selectedStationPlaylistGroup->played(
-                $expectedPlayTime->getTimestamp(),
+                $groupPlayTime->getTimestamp(),
                 forceAdvance: true
             );
 
@@ -443,14 +451,14 @@ final class QueueBuilder implements EventSubscriberInterface
             $queuedBeforePlay = $isRequestsMember
                 ? count($this->requestRepo->getPlayableRequests(
                     $selectedPlaylist->station,
-                    $expectedPlayTime,
+                    $memberContext->expectedPlayTime,
                     $recentSongHistory
                 ))
                 : count($this->spmRepo->getQueue($selectedPlaylist));
         }
 
         $selectedTracks = $this->selectTracksFromPlaylist(
-            $event,
+            $memberContext,
             $selectedPlaylist,
             $recentSongHistory,
             $allowDuplicates,
@@ -475,7 +483,7 @@ final class QueueBuilder implements EventSubscriberInterface
             );
 
             $selectedTracks = $this->selectTracksFromPlaylist(
-                $event,
+                $memberContext,
                 $selectedPlaylist,
                 $recentSongHistory,
                 allowDuplicates: true,
@@ -486,13 +494,13 @@ final class QueueBuilder implements EventSubscriberInterface
 
         if ($selectedTracks instanceof StationQueue) {
             // Apply safety last-played check that setNextSongs uses
-            $selectedTracks = ($event->getLastPlayedSongId() === $selectedTracks->song_id)
+            $selectedTracks = ($context->lastPlayedSongId === $selectedTracks->song_id)
                 ? null
                 : [$selectedTracks];
         }
 
         if (!empty($selectedTracks)) {
-            $playlistGroup->played_at = $expectedPlayTime;
+            $playlistGroup->played_at = $groupPlayTime;
             $this->em->persist($playlistGroup);
 
             $keepQueued = false;
@@ -505,7 +513,7 @@ final class QueueBuilder implements EventSubscriberInterface
             }
 
             $selectedStationPlaylistGroup->played(
-                $expectedPlayTime->getTimestamp(),
+                $groupPlayTime->getTimestamp(),
                 keepQueued: $keepQueued
             );
             $this->em->persist($selectedStationPlaylistGroup);
@@ -523,7 +531,7 @@ final class QueueBuilder implements EventSubscriberInterface
         );
 
         $selectedStationPlaylistGroup->played(
-            $expectedPlayTime->getTimestamp(),
+            $groupPlayTime->getTimestamp(),
             forceAdvance: true
         );
 
@@ -558,7 +566,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return ?list<StationQueue> Null if skipped by its own schedule, empty if no track was found
      */
     private function playBlockFromPlaylistGroup(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlistGroup,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates,
@@ -568,9 +576,11 @@ final class QueueBuilder implements EventSubscriberInterface
         $blockEntries = [];
         $blockHistory = $recentSongHistory;
 
+        $memberStart = CarbonImmutable::instance($context->expectedPlayTime);
+
         $remainingIterations = $this->getBlockIterationCap(
             $playlistGroup,
-            $event->getExpectedPlayTime()
+            $context->expectedPlayTime
         );
 
         $slotQueue = $this->getPlaylistGroupQueueForOrder($playlistGroup);
@@ -580,14 +590,24 @@ final class QueueBuilder implements EventSubscriberInterface
         while ($slotQueue !== []) {
             $selectedStationPlaylistGroup = $slotQueue[0];
 
+            // The block's start already includes the start tolerance,
+            // for later members it is applied to their own schedule
+            $memberPlayTime = ($blockEntries === [])
+                ? $memberStart
+                : $this->scheduler->applyPlaylistScheduleStartTolerance(
+                    $selectedStationPlaylistGroup->playlist,
+                    $memberStart
+                );
+
             $memberEntries = $this->playGroupMember(
-                $event,
+                $context,
                 $playlistGroup,
                 $selectedStationPlaylistGroup,
                 $blockHistory,
                 $allowDuplicates,
                 $memberAvoidsDuplicates,
-                $playlistChain
+                $playlistChain,
+                $memberPlayTime
             );
 
             if ($memberEntries === null) {
@@ -606,8 +626,14 @@ final class QueueBuilder implements EventSubscriberInterface
                         'text' => $memberEntry->text,
                         'artist' => $memberEntry->artist,
                         'title' => $memberEntry->title,
-                        'timestamp_played' => $event->getExpectedPlayTime()->getTimestamp(),
+                        'timestamp_played' => $context->expectedPlayTime->getTimestamp(),
                     ]);
+
+                    $memberStart = ExpectedPlayTime::afterTrack(
+                        $context->station,
+                        $memberStart,
+                        $memberEntry->duration
+                    );
                 }
             }
 
@@ -785,7 +811,7 @@ final class QueueBuilder implements EventSubscriberInterface
         array $ancestorChain = []
     ): bool {
         $selectedTracksResult = $this->selectTracksFromPlaylist(
-            $event,
+            $event->getContext(),
             $playlist,
             $recentSongHistory,
             $allowDuplicates,
@@ -824,7 +850,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return StationQueue|list<StationQueue>|null
      */
     private function selectTracksFromPlaylist(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlist,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates = false,
@@ -837,12 +863,12 @@ final class QueueBuilder implements EventSubscriberInterface
         $selectedTracksResult = match ($playlist->source) {
             PlaylistSources::RemoteUrl => $this->getSongFromRemotePlaylist(
                 $playlist,
-                $event->getExpectedPlayTime(),
+                $context->expectedPlayTime,
                 $playlistChainSnapshot
             ),
 
             PlaylistSources::Playlists => $this->playSongFromPlaylistGroup(
-                $event,
+                $context,
                 $playlist,
                 $recentSongHistory,
                 $allowDuplicates,
@@ -851,7 +877,7 @@ final class QueueBuilder implements EventSubscriberInterface
             ),
 
             PlaylistSources::Songs => $this->playSongFromSongsPlaylist(
-                $event,
+                $context,
                 $playlist,
                 $recentSongHistory,
                 $allowDuplicates,
@@ -860,7 +886,7 @@ final class QueueBuilder implements EventSubscriberInterface
             ),
 
             PlaylistSources::Requests => $this->playSongFromRequestsPlaylist(
-                $event,
+                $context,
                 $playlist,
                 $recentSongHistory,
                 $playlistChainSnapshot
@@ -876,7 +902,7 @@ final class QueueBuilder implements EventSubscriberInterface
             if ($selectedTracks !== []) {
                 $scheduleWindowStart = $this->scheduler->getLatestActiveScheduleWindowStart(
                     $playlistChain,
-                    $event->getExpectedPlayTime()
+                    $context->expectedPlayTime
                 );
 
                 foreach ($selectedTracks as $selectedTrack) {
@@ -915,7 +941,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * @return StationQueue|list<StationQueue>|null
      */
     private function playSongFromSongsPlaylist(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlist,
         RecentSongHistory $recentSongHistory,
         bool $allowDuplicates = false,
@@ -928,11 +954,11 @@ final class QueueBuilder implements EventSubscriberInterface
             $queueEntries = array_values(
                 array_filter(
                     array_map(
-                        function (StationPlaylistQueue $validTrack) use ($playlist, $event, $playlistChainSnapshot) {
+                        function (StationPlaylistQueue $validTrack) use ($playlist, $context, $playlistChainSnapshot) {
                             return $this->makeQueueFromApi(
                                 $validTrack,
                                 $playlist,
-                                $event->getExpectedPlayTime(),
+                                $context->expectedPlayTime,
                                 $playlistChainSnapshot
                             );
                         },
@@ -942,7 +968,7 @@ final class QueueBuilder implements EventSubscriberInterface
             );
 
             if (!empty($queueEntries)) {
-                $playlist->played_at = $event->getExpectedPlayTime();
+                $playlist->played_at = $context->expectedPlayTime;
                 $this->em->persist($playlist);
                 return $queueEntries;
             }
@@ -972,12 +998,12 @@ final class QueueBuilder implements EventSubscriberInterface
                 $queueEntry = $this->makeQueueFromApi(
                     $validTrack,
                     $playlist,
-                    $event->getExpectedPlayTime(),
+                    $context->expectedPlayTime,
                     $playlistChainSnapshot
                 );
 
                 if (null !== $queueEntry) {
-                    $playlist->played_at = $event->getExpectedPlayTime();
+                    $playlist->played_at = $context->expectedPlayTime;
                     $this->em->persist($playlist);
                     return $queueEntry;
                 }
@@ -991,18 +1017,18 @@ final class QueueBuilder implements EventSubscriberInterface
      * @param ?list<string> $playlistChainSnapshot Name snapshot of the group chain this playlist was reached through
      */
     private function playSongFromRequestsPlaylist(
-        BuildQueue $event,
+        BuildQueueContext $context,
         StationPlaylist $playlist,
         RecentSongHistory $recentSongHistory,
         ?array $playlistChainSnapshot = null
     ): ?StationQueue {
-        if ($this->areRequestsBlockedByAncestors($playlist, $event->getExpectedPlayTime())) {
+        if ($this->areRequestsBlockedByAncestors($playlist, $context->expectedPlayTime)) {
             return null;
         }
 
         $request = $this->requestRepo->getNextPlayableRequest(
             $playlist->station,
-            $event->getExpectedPlayTime(),
+            $context->expectedPlayTime,
             $recentSongHistory
         );
 
@@ -1021,10 +1047,10 @@ final class QueueBuilder implements EventSubscriberInterface
         $stationQueueEntry->playlist_chain = $playlistChainSnapshot;
         $this->em->persist($stationQueueEntry);
 
-        $request->played_at = $event->getExpectedPlayTime();
+        $request->played_at = $context->expectedPlayTime;
         $this->em->persist($request);
 
-        $playlist->played_at = $event->getExpectedPlayTime();
+        $playlist->played_at = $context->expectedPlayTime;
         $this->em->persist($playlist);
 
         return $stationQueueEntry;
@@ -1544,13 +1570,15 @@ final class QueueBuilder implements EventSubscriberInterface
 
     public function getNextSongFromRequests(BuildQueue $event): void
     {
+        $context = $event->getContext();
+
         // Don't use this to cue requests.
-        if ($event->isInterrupting()) {
+        if ($context->isInterrupting) {
             return;
         }
 
-        $expectedPlayTime = $event->getExpectedPlayTime();
-        $station = $event->getStation();
+        $expectedPlayTime = $context->expectedPlayTime;
+        $station = $context->station;
 
         if ($station->requests_only_via_playlists) {
             return;
@@ -1582,7 +1610,7 @@ final class QueueBuilder implements EventSubscriberInterface
         }
 
         foreach ($station->playlists as $playlist) {
-            if (!$playlist->isPlayable($event->isInterrupting())) {
+            if (!$playlist->isPlayable($context->isInterrupting)) {
                 continue;
             }
 

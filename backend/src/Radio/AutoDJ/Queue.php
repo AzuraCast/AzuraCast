@@ -50,7 +50,7 @@ final class Queue
         // Get expected play time of each item.
         $currentSong = $station->current_song;
         if (null !== $currentSong) {
-            $expectedPlayTime = $this->addDurationToTime(
+            $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $currentSong->timestamp_start,
                 $currentSong->duration
@@ -76,7 +76,7 @@ final class Queue
 
         foreach ($upcomingQueue as $queueRow) {
             if ($queueRow->sent_to_autodj) {
-                $expectedCueTime = $this->addDurationToTime(
+                $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $queueRow->timestamp_cued,
                     $queueRow->duration
@@ -98,7 +98,12 @@ final class Queue
                 }
 
                 $queueRow->timestamp_cued = $expectedCueTime;
-                $expectedCueTime = $this->addDurationToTime($station, $expectedCueTime, $queueRow->duration);
+
+                $expectedCueTime = ExpectedPlayTime::afterTrack(
+                    $station,
+                    $expectedCueTime,
+                    $queueRow->duration
+                );
 
                 // Only append to queue length for uncued songs.
                 $queueLength++;
@@ -107,7 +112,11 @@ final class Queue
             $queueRow->timestamp_played = $expectedPlayTime;
             $this->em->persist($queueRow);
 
-            $expectedPlayTime = $this->addDurationToTime($station, $expectedPlayTime, $queueRow->duration);
+            $expectedPlayTime = ExpectedPlayTime::afterTrack(
+                $station,
+                $expectedPlayTime,
+                $queueRow->duration
+            );
 
             $lastSongId = $queueRow->song_id;
 
@@ -196,12 +205,12 @@ final class Queue
                     $queueRow->timestamp_schedule_start
                 );
 
-                $expectedCueTime = $this->addDurationToTime(
+                $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedCueTime,
                     $queueRow->duration
                 );
-                $expectedPlayTime = $this->addDurationToTime(
+                $expectedPlayTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedPlayTime,
                     $queueRow->duration
@@ -270,7 +279,7 @@ final class Queue
 
             $this->queueLogCache->setLog($queueRow, $testHandler->getRecords());
 
-            $expectedPlayTime = $this->addDurationToTime(
+            $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $expectedPlayTime,
                 $queueRow->duration
@@ -278,21 +287,6 @@ final class Queue
         }
 
         return $nextSongs;
-    }
-
-    private function addDurationToTime(
-        Station $station,
-        DateTimeInterface $now,
-        ?float $duration
-    ): CarbonImmutable {
-        $duration ??= 1;
-
-        $startNext = $station->backend_config->getCrossfadeDuration();
-
-        $now = CarbonImmutable::instance($now)->addSeconds($duration);
-        return ($duration >= $startNext)
-            ? $now->subMilliseconds((int)($startNext * 1000))
-            : $now;
     }
 
     private function getScheduleCheckTime(

@@ -250,6 +250,7 @@ Unless noted, every item below behaves identically in-memory and in integration.
 - **History-based gating**
   - Built rows get their expected play time, visibility and played state the way the AutoDJ `Queue` assigns them:
     - the play time is the build's `now`, following rows of a multi-row build are spaced by track length minus the crossfade overlap
+      - Members of a merged group block are checked against their schedules at these row times
     - when a schedule window of an enabled playlist starts within `Scheduler::SCHEDULE_START_TOLERANCE_SECONDS` after `now`, a non-interrupting build checks schedules at the end of that span
       - The rows keep `now` as their play time
     - jingle rows are hidden

@@ -6,6 +6,7 @@ namespace App\Tests\AutoDJ;
 
 use App\Entity\StationQueue;
 use App\Event\Radio\BuildQueue;
+use App\Radio\AutoDJ\ExpectedPlayTime;
 use App\Radio\AutoDJ\QueueBuilder;
 use App\Radio\AutoDJ\Scheduler;
 use Carbon\CarbonImmutable;
@@ -83,7 +84,7 @@ final readonly class InMemoryAutoDjHarness
 
         $nextSongs = $event->getNextSongs();
 
-        ExpectedPlayTime::assignToBuiltRows(
+        QueueRowTimes::assignToBuiltRows(
             $this->entities->station,
             $nextSongs,
             $now,
@@ -106,7 +107,7 @@ final readonly class InMemoryAutoDjHarness
 
     public function expectedPlayTimeAfter(StationQueue $queueRow): CarbonImmutable
     {
-        return ExpectedPlayTime::after(
+        return ExpectedPlayTime::afterTrack(
             $this->entities->station,
             $queueRow->timestamp_played ?? throw new LogicException('Queue row has no play time.'),
             $queueRow->duration

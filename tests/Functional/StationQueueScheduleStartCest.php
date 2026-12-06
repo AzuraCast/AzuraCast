@@ -20,6 +20,7 @@ use App\Radio\Backend\Liquidsoap\Command\FeedbackCommand;
 use App\Radio\Enums\CrossfadeModes;
 use Carbon\CarbonImmutable;
 use FunctionalTester;
+use LogicException;
 
 final class StationQueueScheduleStartCest extends CestAbstract
 {
@@ -447,6 +448,61 @@ final class StationQueueScheduleStartCest extends CestAbstract
         );
     }
 
+    /**
+     * @before setupComplete
+     */
+    public function hourlyBlockIncludesShowScheduledToStartDuringTheBlock(FunctionalTester $I): void
+    {
+        $I->wantTo('Include a show in an hourly block that starts at 21:58 when the show is scheduled from 22:00.');
+
+        $this->seedHourlyBlockWithLateShow();
+        $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:58:30');
+
+        $I->assertSame(
+            [
+                '21:56:00 Sent Track',
+                '21:58:30 Opener',
+                '22:01:30 Opener Outro',
+                '22:01:40 Late Show Recording',
+                '22:11:40 Late Show Outro',
+            ],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function loopOnceShowInHourlyBlockPlaysOnceWhenItsScheduleSpansTwoBlocks(FunctionalTester $I): void
+    {
+        $I->wantTo('Play a loop once show at the end of an hourly block only once when its schedule spans two blocks.');
+
+        $this->seedHourlyBlockWithLoopOnceShow();
+        $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:58:30');
+
+        $I->assertSame(
+            [
+                '21:56:00 Sent Track',
+                '21:58:30 Opener',
+                '22:01:30 Opener Outro',
+                '22:01:40 Night Special',
+            ],
+            $this->upcomingQueue()
+        );
+
+        // Marks the show and the rows before it as played
+        $this->startQueuedTrack('Night Special', startedAt: '22:01:40');
+
+        $I->assertSame([], $this->upcomingQueue());
+
+        $this->startTrackOutsideQueue('Late Track', startedAt: '22:54:30', length: 240);
+
+        $I->assertSame(
+            ['22:58:30 Opener', '23:01:30 Opener Outro'],
+            $this->upcomingQueue()
+        );
+    }
+
     private function seedPlaylists(int $scheduleStart, int $scheduleEnd): void
     {
         $this->disableCrossfade();
@@ -548,6 +604,78 @@ final class StationQueueScheduleStartCest extends CestAbstract
 
         $this->em->flush();
         $this->em->clear();
+    }
+
+    /**
+     * A block played once per hour at minute 58 that ends with a show scheduled from 22:00,
+     * the show being a block of its own with an outro.
+     */
+    private function seedHourlyBlockWithLateShow(): void
+    {
+        $this->disableCrossfade();
+
+        $hourlyBlock = $this->seedHourlyBlock();
+
+        $lateShow = $this->seedMergedGroup('Late Show');
+        $this->addGroupMember($hourlyBlock, $lateShow, weight: 3);
+
+        $recording = $this->seedPlaylist('Late Show Recording');
+        $this->addMedia($recording, 'Late Show Recording', 600);
+        $this->addGroupMember($lateShow, $recording, weight: 1);
+
+        $outro = $this->seedPlaylist('Late Show Outro');
+        $this->addMedia($outro, 'Late Show Outro', 10);
+        $this->addGroupMember($lateShow, $outro, weight: 2);
+
+        $schedule = $this->addSchedule($lateShow, 2200, 2230);
+        $schedule->reset_queue_at_start = true;
+
+        $this->em->flush();
+        $this->em->clear();
+    }
+
+    /**
+     * A block played once per hour at minute 58 that ends with a one track show,
+     * scheduled to loop once from 22:00 to 23:59 so its schedule spans two blocks.
+     */
+    private function seedHourlyBlockWithLoopOnceShow(): void
+    {
+        $this->disableCrossfade();
+
+        $hourlyBlock = $this->seedHourlyBlock();
+
+        $show = $this->seedPlaylist('Night Special');
+        $this->addMedia($show, 'Night Special', 600);
+        $this->addGroupMember($hourlyBlock, $show, weight: 3);
+
+        $schedule = $this->addSchedule($show, 2200, 2359);
+        $schedule->loop_once = true;
+
+        $this->em->flush();
+        $this->em->clear();
+    }
+
+    /**
+     * A block played once per hour at minute 58 that starts with an opener (180 s) and its outro (10 s).
+     */
+    private function seedHourlyBlock(): StationPlaylist
+    {
+        $hourlyBlock = $this->seedMergedGroup('Hourly Block');
+        $hourlyBlock->type = PlaylistTypes::OncePerHour;
+        $hourlyBlock->play_per_hour_minute = 58;
+
+        $this->em->persist($hourlyBlock);
+        $this->em->flush();
+
+        $opener = $this->seedPlaylist('Opener');
+        $this->addMedia($opener, 'Opener', 180);
+        $this->addGroupMember($hourlyBlock, $opener, weight: 1);
+
+        $openerOutro = $this->seedPlaylist('Opener Outro');
+        $this->addMedia($openerOutro, 'Opener Outro', 10);
+        $this->addGroupMember($hourlyBlock, $openerOutro, weight: 2);
+
+        return $hourlyBlock;
     }
 
     /**
@@ -658,6 +786,29 @@ final class StationQueueScheduleStartCest extends CestAbstract
         $this->startTrack($nextTrack, $this->at($startedAt));
     }
 
+    private function startQueuedTrack(string $title, string $startedAt): void
+    {
+        $track = array_find(
+            $this->di->get(StationQueueRepository::class)->getUnplayedQueue($this->getTestStation()),
+            static fn(StationQueue $row): bool => $row->title === $title
+        ) ?? throw new LogicException("No unplayed queue row titled \"{$title}\".");
+
+        $this->startTrack($track, $this->at($startedAt));
+    }
+
+    /**
+     * Start a track that was not queued by the AutoDJ, the way the current track of the first build is started.
+     */
+    private function startTrackOutsideQueue(string $title, string $startedAt, float $length): void
+    {
+        CarbonImmutable::setTestNow($this->at($startedAt));
+
+        $media = $this->uploadMedia($title, $length);
+        $this->sendFeedback(['media_id' => (string) $media->id]);
+
+        $this->buildQueue();
+    }
+
     private function startTrack(StationQueue $track, CarbonImmutable $startedAt, bool $sendsNextTrack = false): void
     {
         CarbonImmutable::setTestNow($startedAt);
@@ -730,6 +881,17 @@ final class StationQueueScheduleStartCest extends CestAbstract
         $this->em->flush();
 
         return $playlist;
+    }
+
+    private function seedMergedGroup(string $name): StationPlaylist
+    {
+        $group = $this->seedPlaylist($name, PlaylistSources::Playlists);
+        $group->backend_options = [StationPlaylist::OPTION_MERGE];
+
+        $this->em->persist($group);
+        $this->em->flush();
+
+        return $group;
     }
 
     private function addMedia(StationPlaylist $playlist, string $title, float $length): void

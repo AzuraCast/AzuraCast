@@ -6,6 +6,7 @@ namespace Functional;
 
 use App\Entity\Enums\PlaylistOrders;
 use App\Entity\Enums\PlaylistSources;
+use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Repository\StationPlaylistMediaRepository;
 use App\Entity\Repository\StationQueueRepository;
 use App\Entity\StationMedia;
@@ -13,6 +14,7 @@ use App\Entity\StationPlaylist;
 use App\Entity\StationPlaylistGroup;
 use App\Entity\StationQueue;
 use App\Entity\StationSchedule;
+use App\Radio\AutoDJ\Annotations;
 use App\Radio\AutoDJ\Queue;
 use App\Radio\Backend\Liquidsoap\Command\FeedbackCommand;
 use App\Radio\Enums\CrossfadeModes;
@@ -214,6 +216,209 @@ final class StationQueueScheduleStartCest extends CestAbstract
         );
     }
 
+    /**
+     * @before setupComplete
+     */
+    public function groupTrackSlidingPastToleranceLimitKeepsGroupTogether(FunctionalTester $I): void
+    {
+        $I->wantTo('Continue a group after its queued intro now starts 22 seconds before the group is scheduled.');
+
+        $this->seedProgramGroup();
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Program Intro'],
+            $this->upcomingQueue()
+        );
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12);
+
+        $I->assertSame(
+            ['21:59:38 Program Intro', '21:59:43 Program Song 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function sentGroupTrackSlidingPastToleranceLimitKeepsGroupTogether(FunctionalTester $I): void
+    {
+        $I->wantTo('Continue a group after its sent intro now starts 22 seconds before the group is scheduled.');
+
+        $this->seedProgramGroup();
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Program Intro'],
+            $this->upcomingQueue()
+        );
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12, sendsNextTrack: true);
+
+        $I->assertSame(
+            ['21:59:38 Program Intro', '21:59:43 Program Song 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function groupTrackAfterStationIdKeepsGroupTogether(FunctionalTester $I): void
+    {
+        $I->wantTo('Continue a group after a station ID that follows its intro, when both start early.');
+
+        $this->seedProgramGroup();
+        $this->seedStationId();
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Program Intro'],
+            $this->upcomingQueue()
+        );
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12);
+
+        $I->assertSame(
+            ['21:59:38 Program Intro', '21:59:43 Station ID'],
+            $this->upcomingQueue()
+        );
+
+        $this->startNextQueuedTrack(startedAt: '21:59:30');
+
+        $I->assertSame(
+            ['21:59:35 Station ID', '21:59:40 Program Song 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function groupEndsAtScheduleEndWhenItsTracksStartEarly(FunctionalTester $I): void
+    {
+        $I->wantTo('End a group at its schedule end when its tracks start earlier than expected.');
+
+        $this->seedProgramGroup(scheduleStart: 2100, scheduleEnd: 2200);
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12);
+
+        $I->assertSame(
+            ['21:59:38 Program Intro', '21:59:43 Program Song 1'],
+            $this->upcomingQueue()
+        );
+
+        $this->startNextQueuedTrack(startedAt: '21:59:38');
+
+        $I->assertSame(
+            ['21:59:43 Program Song 1', '22:09:43 Filler 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function groupTrackAfterPlayingIntroKeepsGroupTogether(FunctionalTester $I): void
+    {
+        $I->wantTo('Continue a group after its intro starts early with nothing queued after it.');
+
+        $this->seedProgramGroup();
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+        $this->startSentTrack($sentTrack, offsetSeconds: -12, sendsNextTrack: true);
+
+        $this->clearUpcomingQueue();
+
+        $I->assertSame(
+            ['21:59:38 Program Intro'],
+            $this->upcomingQueue()
+        );
+
+        $this->startNextQueuedTrack(startedAt: '21:59:38');
+
+        $I->assertSame(
+            ['21:59:43 Program Song 1', '22:09:43 Program Song 2'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function groupTrackAfterIntroSentTwoTracksAheadKeepsGroupTogether(FunctionalTester $I): void
+    {
+        $I->wantTo('Continue a group after its intro, sent two tracks ahead, starts before the group is scheduled.');
+
+        $this->seedProgramGroup();
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Program Intro'],
+            $this->upcomingQueue()
+        );
+
+        // Liquidsoap fetches the intro while the track two before it still plays
+        CarbonImmutable::setTestNow($this->at('21:54:00'));
+        $this->sendNextTrack();
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12);
+
+        $I->assertSame(
+            ['21:59:38 Program Intro', '21:59:43 Program Song 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function programAfterSkippedLongTrackStartsWithinItsSchedule(FunctionalTester $I): void
+    {
+        $I->wantTo('Start a program within its schedule after a long track followed by fillers is skipped.');
+
+        $this->seedPlaylists(scheduleStart: 2200, scheduleEnd: 2230);
+        $longTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '22:56:00');
+        $this->startSentTrack($longTrack, offsetSeconds: 0);
+
+        $I->assertSame(
+            ['22:56:00 Filler 1', '23:00:00 Filler 2', '23:04:00 Filler 3'],
+            $this->upcomingQueue()
+        );
+
+        // The long track is skipped two minutes after it started
+        $this->startNextQueuedTrack(startedAt: '21:58:00');
+
+        $I->assertSame(
+            ['22:02:00 Filler 2', '22:06:00 Filler 3', '22:10:00 Program 1'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function trackBehindSentTrackOfItsScheduleKeepsItsPlace(FunctionalTester $I): void
+    {
+        $I->wantTo('Keep a queued track behind a sent track of its playlist when both now start before its schedule.');
+
+        $this->seedProgramWithIntro();
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '21:59:50');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Program Intro', '21:59:55 Program 1'],
+            $this->upcomingQueue()
+        );
+
+        $this->startSentTrack($sentTrack, offsetSeconds: -12, sendsNextTrack: true);
+
+        $I->assertSame(
+            ['21:59:38 Program Intro', '21:59:43 Program 1', '22:09:43 Program 2'],
+            $this->upcomingQueue()
+        );
+    }
+
     private function seedPlaylists(int $scheduleStart, int $scheduleEnd): void
     {
         $this->disableCrossfade();
@@ -264,6 +469,112 @@ final class StationQueueScheduleStartCest extends CestAbstract
         $this->em->clear();
     }
 
+    /**
+     * A program group that starts with a short intro, like a station ident before a show.
+     */
+    private function seedProgramGroup(int $scheduleStart = 2200, int $scheduleEnd = 2300): void
+    {
+        $this->disableCrossfade();
+        $this->buildOneQueueRowAtATime();
+        $this->seedGeneralPlaylist();
+
+        $group = $this->seedPlaylist('Program', PlaylistSources::Playlists);
+
+        $intro = $this->seedPlaylist('Program Intro');
+        $this->addMedia($intro, 'Program Intro', 5);
+
+        $introMember = $this->addGroupMember($group, $intro, weight: 1);
+        $introMember->consecutive_plays = 1;
+
+        $songs = $this->seedPlaylist('Program Songs');
+        foreach (range(1, 3) as $number) {
+            $this->addMedia($songs, "Program Song {$number}", 600);
+        }
+
+        $songsMember = $this->addGroupMember($group, $songs, weight: 2);
+        $songsMember->play_full_cycle = true;
+
+        $schedule = $this->addSchedule($group, $scheduleStart, $scheduleEnd);
+        $schedule->reset_queue_at_start = true;
+        $schedule->reset_queue_recursive = true;
+
+        $this->em->flush();
+        $this->em->clear();
+    }
+
+    /**
+     * A standalone program, outside of any playlist group, that starts with a short intro.
+     */
+    private function seedProgramWithIntro(): void
+    {
+        $this->disableCrossfade();
+        $this->seedGeneralPlaylist();
+
+        $program = $this->seedPlaylist('Program');
+        $this->addMedia($program, 'Program Intro', 5);
+        foreach (range(1, 2) as $number) {
+            $this->addMedia($program, "Program {$number}", 600);
+        }
+
+        $this->addSchedule($program, 2200, 2300);
+
+        $this->em->flush();
+        $this->em->clear();
+    }
+
+    /**
+     * A station ID played once every two songs, last played just before the queue is built.
+     */
+    private function seedStationId(): void
+    {
+        $stationId = $this->seedPlaylist('Station ID');
+        $stationId->type = PlaylistTypes::OncePerXSongs;
+        $stationId->play_per_songs = 2;
+        $stationId->avoid_duplicates = false;
+
+        $this->em->persist($stationId);
+        $this->em->flush();
+
+        $media = $this->uploadMedia('Station ID', 5);
+        $this->di->get(StationPlaylistMediaRepository::class)->addMediaToPlaylist($media, $stationId);
+
+        $playedRow = StationQueue::fromMedia($this->getTestStation(), $media);
+        $playedRow->playlist = $stationId;
+        $playedRow->is_played = true;
+        $playedRow->timestamp_cued = $this->at('21:48:00');
+        $playedRow->timestamp_played = $this->at('21:48:00');
+
+        $this->em->persist($playedRow);
+        $this->em->flush();
+        $this->em->clear();
+    }
+
+    private function addGroupMember(StationPlaylist $group, StationPlaylist $member, int $weight): StationPlaylistGroup
+    {
+        $membership = new StationPlaylistGroup($member, $group);
+        $membership->weight = $weight;
+
+        $this->em->persist($membership);
+
+        return $membership;
+    }
+
+    /**
+     * Next to the sent track only one upcoming row is built, so the row after it is only built
+     * once the sent track actually started.
+     */
+    private function buildOneQueueRowAtATime(): void
+    {
+        $station = $this->getTestStation();
+
+        $backendConfig = $station->backend_config;
+        $backendConfig->autodj_queue_length = 2;
+        $station->backend_config = $backendConfig;
+
+        $this->em->persist($station);
+        $this->em->flush();
+    }
+
     private function buildQueueAfterSentTrack(string $nextTrackExpectedAt): StationQueue
     {
         CarbonImmutable::setTestNow($this->at('21:52:00'));
@@ -303,9 +614,13 @@ final class StationQueueScheduleStartCest extends CestAbstract
         return $upcomingQueue;
     }
 
-    private function startSentTrack(StationQueue $sentTrack, int $offsetSeconds): void
+    private function startSentTrack(StationQueue $sentTrack, int $offsetSeconds, bool $sendsNextTrack = false): void
     {
-        $this->startTrack($sentTrack, $this->at(self::SENT_TRACK_EXPECTED_AT)->addSeconds($offsetSeconds));
+        $this->startTrack(
+            $sentTrack,
+            $this->at(self::SENT_TRACK_EXPECTED_AT)->addSeconds($offsetSeconds),
+            $sendsNextTrack
+        );
     }
 
     private function startNextQueuedTrack(string $startedAt): void
@@ -315,9 +630,14 @@ final class StationQueueScheduleStartCest extends CestAbstract
         $this->startTrack($nextTrack, $this->at($startedAt));
     }
 
-    private function startTrack(StationQueue $track, CarbonImmutable $startedAt): void
+    private function startTrack(StationQueue $track, CarbonImmutable $startedAt, bool $sendsNextTrack = false): void
     {
         CarbonImmutable::setTestNow($startedAt);
+
+        // Liquidsoap fetches the next track when a track starts, before the queue is rebuilt
+        if ($sendsNextTrack) {
+            $this->sendNextTrack();
+        }
 
         $this->sendFeedback([
             'media_id' => (string) $track->media?->id,
@@ -325,6 +645,18 @@ final class StationQueueScheduleStartCest extends CestAbstract
         ]);
 
         $this->buildQueue();
+    }
+
+    private function sendNextTrack(): void
+    {
+        $this->di->get(Annotations::class)->annotateNextSong($this->getTestStation(), asAutoDj: true);
+        $this->em->clear();
+    }
+
+    private function clearUpcomingQueue(): void
+    {
+        $this->di->get(StationQueueRepository::class)->clearUpcomingQueue($this->getTestStation());
+        $this->em->clear();
     }
 
     private function disableCrossfade(): void

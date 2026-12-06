@@ -70,6 +70,10 @@ final class Queue
         $lastSongId = null;
         $queueLength = 0;
 
+        // Once a track picked from a schedule window is playing or queued,
+        // later rows are checked as if that window has started
+        $scheduleWindowStart = Time::toNullableUtcCarbonImmutable($currentSong?->timestamp_schedule_start);
+
         foreach ($upcomingQueue as $queueRow) {
             if ($queueRow->sent_to_autodj) {
                 $expectedCueTime = $this->addDurationToTime(
@@ -82,7 +86,12 @@ final class Queue
                     $queueLength = 1;
                 }
             } else {
-                if (!$this->isQueueRowStillValid($station, $queueRow, $expectedPlayTime)) {
+                $scheduleCheckTime = $this->getScheduleCheckTime(
+                    $this->scheduler->applyScheduleStartTolerance($station, $expectedPlayTime),
+                    $scheduleWindowStart
+                );
+
+                if (!$this->isQueueRowStillValid($queueRow, $scheduleCheckTime)) {
                     $this->restorePlaylistQueueSlot($queueRow);
                     $this->em->remove($queueRow);
                     continue;
@@ -101,6 +110,11 @@ final class Queue
             $expectedPlayTime = $this->addDurationToTime($station, $expectedPlayTime, $queueRow->duration);
 
             $lastSongId = $queueRow->song_id;
+
+            $scheduleWindowStart = $this->getLatestScheduleWindowStartOf(
+                $scheduleWindowStart,
+                $queueRow->timestamp_schedule_start
+            );
         }
 
         $this->em->flush();
@@ -114,19 +128,31 @@ final class Queue
                 ]
             );
 
-            $expectedPlayTimeForSchedule = $this->scheduler->applyScheduleStartTolerance(
+            $toleratedPlayTime = $this->scheduler->applyScheduleStartTolerance(
                 $station,
                 $expectedPlayTime
             );
+
+            $expectedPlayTimeForSchedule = $this->getScheduleCheckTime($toleratedPlayTime, $scheduleWindowStart);
 
             // Push another test handler specifically for this one queue task.
             $testHandler = new TestHandler(LogLevel::DEBUG, true);
             $this->logger->pushHandler($testHandler);
 
-            if (!$expectedPlayTimeForSchedule->equalTo($expectedPlayTime)) {
+            if (!$toleratedPlayTime->equalTo($expectedPlayTime)) {
                 $toleranceSeconds = Scheduler::SCHEDULE_START_TOLERANCE_SECONDS;
                 $this->logger->debug(
                     "Checking schedules {$toleranceSeconds}s after expected play time as a schedule starts by then.",
+                    [
+                        'expected_play_time' => (string) $expectedPlayTime,
+                        'schedule_check_time' => (string) $toleratedPlayTime,
+                    ]
+                );
+            }
+
+            if (!$expectedPlayTimeForSchedule->equalTo($toleratedPlayTime)) {
+                $this->logger->debug(
+                    'Checking schedules at the window start a playing or queued track was picked in.',
                     [
                         'expected_play_time' => (string) $expectedPlayTime,
                         'schedule_check_time' => (string) $expectedPlayTimeForSchedule,
@@ -164,6 +190,11 @@ final class Queue
                 $this->queueLogCache->setLog($queueRow, $testHandler->getRecords());
 
                 $lastSongId = $queueRow->song_id;
+
+                $scheduleWindowStart = $this->getLatestScheduleWindowStartOf(
+                    $scheduleWindowStart,
+                    $queueRow->timestamp_schedule_start
+                );
 
                 $expectedCueTime = $this->addDurationToTime(
                     $station,
@@ -264,10 +295,31 @@ final class Queue
             : $now;
     }
 
+    private function getScheduleCheckTime(
+        CarbonImmutable $toleratedPlayTime,
+        ?CarbonImmutable $scheduleWindowStart
+    ): CarbonImmutable {
+        return ($scheduleWindowStart === null)
+            ? $toleratedPlayTime
+            : $toleratedPlayTime->max($scheduleWindowStart);
+    }
+
+    private function getLatestScheduleWindowStartOf(
+        ?CarbonImmutable $scheduleWindowStart,
+        ?DateTimeInterface $rowScheduleWindowStart
+    ): ?CarbonImmutable {
+        $rowScheduleWindowStart = Time::toNullableUtcCarbonImmutable($rowScheduleWindowStart);
+
+        return match (true) {
+            $rowScheduleWindowStart === null => $scheduleWindowStart,
+            $scheduleWindowStart === null => $rowScheduleWindowStart,
+            default => $scheduleWindowStart->max($rowScheduleWindowStart),
+        };
+    }
+
     private function isQueueRowStillValid(
-        Station $station,
         StationQueue $queueRow,
-        CarbonImmutable $expectedPlayTime
+        CarbonImmutable $scheduleCheckTime
     ): bool {
         $playlist = $queueRow->playlist;
         if (null === $playlist) {
@@ -282,7 +334,7 @@ final class Queue
         // row is not removed when a group schedule window starts mid-queue.
         return $this->scheduler->isPlaylistScheduledToPlayNow(
             $playlist,
-            $this->scheduler->applyScheduleStartTolerance($station, $expectedPlayTime),
+            $scheduleCheckTime,
             excludeSpecialRules: true
         );
     }

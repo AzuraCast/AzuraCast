@@ -20,7 +20,7 @@ use App\Service\PlaylistConfiguration\ImportSummary;
 use App\Service\PlaylistConfiguration\PlaylistConfigurationImporter;
 use App\Service\PlaylistConfiguration\Schema\PlaylistConfigurationSchema;
 use App\Tests\AutoDJ\DumpLoader;
-use App\Tests\AutoDJ\ExpectedPlayTime;
+use App\Tests\AutoDJ\QueueRowTimes;
 use App\Tests\AutoDJ\Scenario\Enums\ExpectQueueMode;
 use App\Tests\AutoDJ\Scenario\Enums\ScenarioMode;
 use App\Tests\AutoDJ\Scenario\ExpectQueue;
@@ -724,7 +724,7 @@ final class AutoDjIntegrationCest extends CestAbstract
 
         $nextSongs = $event->getNextSongs();
 
-        ExpectedPlayTime::assignToBuiltRows(
+        QueueRowTimes::assignToBuiltRows(
             $station,
             $nextSongs,
             $now,

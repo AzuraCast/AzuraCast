@@ -146,8 +146,28 @@ final class Scheduler
     ): CarbonImmutable {
         $expectedPlayTime = CarbonImmutable::instance($expectedPlayTime);
         $toleratedPlayTime = $expectedPlayTime->addSeconds(self::SCHEDULE_START_TOLERANCE_SECONDS);
+        $stationTz = $station->getTimezoneObject();
 
-        return $this->isScheduleStartingBetween($station, $expectedPlayTime, $toleratedPlayTime)
+        return $this->isScheduleStartingBetween(
+            $station->playlists,
+            $stationTz,
+            $expectedPlayTime,
+            $toleratedPlayTime
+        ) ? $toleratedPlayTime : $expectedPlayTime;
+    }
+
+    /**
+     * Applies the start tolerance only if one of the playlist's own schedule windows starts within it.
+     */
+    public function applyPlaylistScheduleStartTolerance(
+        StationPlaylist $playlist,
+        DateTimeImmutable $expectedPlayTime
+    ): CarbonImmutable {
+        $expectedPlayTime = CarbonImmutable::instance($expectedPlayTime);
+        $toleratedPlayTime = $expectedPlayTime->addSeconds(self::SCHEDULE_START_TOLERANCE_SECONDS);
+        $stationTz = $playlist->station->getTimezoneObject();
+
+        return $this->isScheduleStartingBetween([$playlist], $stationTz, $expectedPlayTime, $toleratedPlayTime)
             ? $toleratedPlayTime
             : $expectedPlayTime;
     }
@@ -733,14 +753,16 @@ final class Scheduler
             || in_array($dayToCheck, $playOnceDays, true);
     }
 
+    /**
+     * @param iterable<StationPlaylist> $playlists
+     */
     private function isScheduleStartingBetween(
-        Station $station,
+        iterable $playlists,
+        DateTimeZone $stationTz,
         CarbonImmutable $from,
         CarbonImmutable $until
     ): bool {
-        $stationTz = $station->getTimezoneObject();
-
-        foreach ($station->playlists as $playlist) {
+        foreach ($playlists as $playlist) {
             if (!$playlist->is_enabled) {
                 continue;
             }

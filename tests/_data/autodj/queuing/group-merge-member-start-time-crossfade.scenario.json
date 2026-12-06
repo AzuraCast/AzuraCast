@@ -1,0 +1,53 @@
+{
+  "description": "A sequential Once-Per-Hour (:58) group with the 'merge' backend option holds 'Opener' (180 s), 'Opener Outro' (10 s) and 'Headlines' (60 s, scheduled 22:02-22:30 UTC). The station crossfades by 2 s, so each row overlaps the next one by 3 s and 'Headlines' starts 3:04 after the block's first row instead of 3:10. In the 21:58:40 block it starts at 22:01:44, 16 s before its window, and is left out; without the overlap it would start at 22:01:50, close enough to its window for the 15 s start tolerance. In the 21:58:46 block it starts at 22:01:50 and plays.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "overlap-moves-member-start-past-start-tolerance-skips-member",
+      "now": "2026-12-05T21:58:40+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member-start-within-start-tolerance-after-overlap-plays-member",
+      "now": "2026-12-05T21:58:46+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            },
+            {
+              "playlist_ref": "headlines",
+              "media_ref": "mHeadlines",
+              "playlist_chain_refs": [
+                "hourly",
+                "headlines"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

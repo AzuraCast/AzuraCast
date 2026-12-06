@@ -23,6 +23,7 @@ use App\Security\SplitToken;
 use App\Tests\Module;
 use FunctionalTester;
 use Psr\Container\ContainerInterface;
+use ReflectionProperty;
 use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -44,6 +45,11 @@ abstract class CestAbstract
     protected string $login_password = 'AzuraCastFunctionalTests!';
 
     protected ?string $login_api_key = null;
+
+    /**
+     * @var array<string, string>
+     */
+    private static array $passwordHashes = [];
 
     private ?Station $test_station = null;
 
@@ -72,7 +78,7 @@ abstract class CestAbstract
     {
         $I->wantTo('Start with an incomplete setup.');
 
-        $this->_cleanTables();
+        $this->_cleanTables(includeStations: true);
 
         $settings = $this->settingsRepo->readSettings();
         $settings->setup_complete_time = 0;
@@ -105,7 +111,7 @@ abstract class CestAbstract
         $user = new User();
         $user->name = 'AzuraCast Test User';
         $user->email = $this->login_username;
-        $user->setNewPassword($this->login_password);
+        $this->setUserPassword($user, $this->login_password);
         $user->roles->add($role);
         $user->locale = 'en_US.UTF-8';
 
@@ -123,6 +129,19 @@ abstract class CestAbstract
         $I->amBearerAuthenticated($this->login_api_key);
 
         $this->di->get(Acl::class)->reload();
+    }
+
+    private function setUserPassword(User $user, string $password): void
+    {
+        $passwordProperty = new ReflectionProperty(User::class, 'auth_password');
+
+        if (isset(self::$passwordHashes[$password])) {
+            $passwordProperty->setRawValue($user, self::$passwordHashes[$password]);
+            return;
+        }
+
+        $user->setNewPassword($password);
+        self::$passwordHashes[$password] = $passwordProperty->getRawValue($user);
     }
 
     protected function setupCompleteStations(FunctionalTester $I): void
@@ -196,14 +215,21 @@ abstract class CestAbstract
         }
     }
 
-    protected function _cleanTables(): void
+    /**
+     * Stations are excluded from cleanup by default.
+     * Deleting all stations would slow down every test on long-running dev databases.
+     */
+    protected function _cleanTables(bool $includeStations = false): void
     {
         $cleanTables = [
             User::class,
             Role::class,
-            Station::class,
             Settings::class,
         ];
+
+        if ($includeStations) {
+            $cleanTables[] = Station::class;
+        }
 
         foreach ($cleanTables as $cleanTable) {
             $this->em->createQuery('DELETE FROM ' . $cleanTable . ' t')->execute();

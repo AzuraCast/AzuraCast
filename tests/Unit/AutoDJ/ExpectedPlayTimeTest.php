@@ -67,7 +67,7 @@ final class ExpectedPlayTimeTest extends Unit
         $this->assertNextTrackStartsAfter(246.5, $station, $queueRow);
     }
 
-    public function testComputedValuesOlderThanTheirReusePeriodAreUsed(): void
+    public function testExpiredComputedValuesPredictANewAnalysis(): void
     {
         $station = $this->createStation(autoCue: true);
         $queueRow = StationQueue::fromMedia(
@@ -77,6 +77,30 @@ final class ExpectedPlayTimeTest extends Unit
 
         self::assertEqualsWithDelta(249.7, $queueRow->duration, 0.0001);
         $this->assertNextTrackStartsAfter(246.5, $station, $queueRow);
+    }
+
+    public function testExpiredComputedValuesPredictANewAnalysisWithOnlyAManualAmplify(): void
+    {
+        $station = $this->createStation(autoCue: true);
+        $media = $this->createMedia(self::COMPUTED_VALUES, Time::nowUtc()->subDays(30)->getTimestamp());
+        $media->extra_metadata = ['amplify' => -3.0];
+
+        $queueRow = StationQueue::fromMedia($station, $media);
+
+        self::assertEqualsWithDelta(249.7, $queueRow->duration, 0.0001);
+        $this->assertNextTrackStartsAfter(246.5, $station, $queueRow);
+    }
+
+    public function testExpiredComputedValuesAreIgnoredWithManualCuePoints(): void
+    {
+        $station = $this->createStation(autoCue: true);
+        $media = $this->createMedia(self::COMPUTED_VALUES, Time::nowUtc()->subDays(30)->getTimestamp());
+        $media->extra_metadata = ['cue_in' => 1.0];
+
+        $queueRow = StationQueue::fromMedia($station, $media);
+
+        self::assertEqualsWithDelta(256.9, $queueRow->duration, 0.0001);
+        $this->assertNextTrackStartsAfter(256.9, $station, $queueRow);
     }
 
     public function testComputedValuesOfAnOlderFileVersionAreIgnored(): void

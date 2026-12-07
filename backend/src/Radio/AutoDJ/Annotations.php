@@ -132,20 +132,14 @@ final class Annotations implements EventSubscriberInterface
             'azuracast_cache_key' => (string) new AutoCueCacheKey($media->id, $media->mtime),
         ]);
 
-        $computedValues = $this->getComputedAutoCueValues($media);
-        if ($computedValues === null) {
+        if (CuePoints::getAnnotatedComputedValues($station, $media) === []) {
             return;
         }
-
-        $manualValues = array_filter(
-            $media->extra_metadata->toArray() ?? [],
-            fn(mixed $value): bool => $value !== null
-        );
 
         $event->addAnnotations(
             $this->processAutocueAnnotations(
                 $station,
-                [...$computedValues, ...$manualValues],
+                CuePoints::getAnnotatedValues($station, $media),
                 $media->length
             )
         );
@@ -237,18 +231,5 @@ final class Annotations implements EventSubscriberInterface
             $this->em->persist($queueRow);
             $this->em->flush();
         }
-    }
-
-    /**
-     * @return ?array<string, float>
-     */
-    private function getComputedAutoCueValues(StationMedia $media): ?array
-    {
-        $computedAutoCue = $media->computed_auto_cue;
-        if ($computedAutoCue === null || !$computedAutoCue->isValidFor($media->mtime)) {
-            return null;
-        }
-
-        return $computedAutoCue->values;
     }
 }

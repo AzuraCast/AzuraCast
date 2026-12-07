@@ -24,28 +24,56 @@ final readonly class CuePoints
     }
 
     /**
-     * Manual values are prioritized over the ones Liquidsoap computed for the file with AutoCue.
-     * Expired computed values are still used, a new analysis only differs if the AutoCue settings changed.
+     * The cue points Liquidsoap plays the media with.
+     * For files Liquidsoap re-analyses, the expired analysis is used as an estimate.
      */
     public static function forMedia(Station $station, StationMedia $media): ?self
     {
-        $computedAutoCue = $media->computed_auto_cue;
-
-        $computedValues = ($station->backend_config->enable_auto_cue && $computedAutoCue?->isComputedFor($media->mtime))
-            ? $computedAutoCue->values
-            : [];
-
-        return self::fromMetadata(
+        $annotatedCuePoints = self::fromMetadata(
             $station,
-            [
-                ...$computedValues,
-                ...array_filter(
-                    $media->extra_metadata->toArray() ?? [],
-                    fn(mixed $value): bool => $value !== null
-                ),
-            ],
+            self::getAnnotatedValues($station, $media),
             $media->length
         );
+
+        if ($annotatedCuePoints !== null) {
+            return $annotatedCuePoints;
+        }
+
+        $computedAutoCue = $media->computed_auto_cue;
+
+        return ($station->backend_config->enable_auto_cue && $computedAutoCue?->isComputedFor($media->mtime))
+            ? self::fromMetadata($station, $computedAutoCue->values, $media->length)
+            : null;
+    }
+
+    /**
+     * The values Liquidsoap is annotated with, manual values are prioritized over computed ones.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getAnnotatedValues(Station $station, StationMedia $media): array
+    {
+        return [
+            ...self::getAnnotatedComputedValues($station, $media),
+            ...array_filter(
+                $media->extra_metadata->toArray() ?? [],
+                fn(mixed $value): bool => $value !== null
+            ),
+        ];
+    }
+
+    /**
+     * Computed values are only annotated with AutoCue enabled and while they are valid.
+     *
+     * @return array<string, float>
+     */
+    public static function getAnnotatedComputedValues(Station $station, StationMedia $media): array
+    {
+        $computedAutoCue = $media->computed_auto_cue;
+
+        return ($station->backend_config->enable_auto_cue && $computedAutoCue?->isValidFor($media->mtime))
+            ? $computedAutoCue->values
+            : [];
     }
 
     /**

@@ -75,6 +75,8 @@ final class Queue
         $scheduleWindowStart = Time::toNullableUtcCarbonImmutable($currentSong?->timestamp_schedule_start);
 
         foreach ($upcomingQueue as $queueRow) {
+            $queueRow->updateDuration();
+
             if ($queueRow->sent_to_autodj) {
                 $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,

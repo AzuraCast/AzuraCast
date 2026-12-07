@@ -547,6 +547,7 @@ final class StationQueueScheduleStartCest extends CestAbstract
             ['21:56:00 Sent Track', '22:00:02 Program 1', '22:10:02 Program 2'],
             $this->upcomingQueue()
         );
+        $I->assertEqualsWithDelta(242.0, $this->findQueuedTrack('Sent Track')->duration, 0.001);
 
         // Liquidsoap analyses the sent track after fetching it
         $this->saveAutoCueHandOver($sentTrack, handsOverAt: '21:59:44');
@@ -556,6 +557,7 @@ final class StationQueueScheduleStartCest extends CestAbstract
             ['21:56:00 Sent Track', '21:59:44 Filler 1', '22:03:44 Program 1'],
             $this->upcomingQueue()
         );
+        $I->assertEqualsWithDelta(227.0, $this->findQueuedTrack('Sent Track')->duration, 0.001);
     }
 
     private function seedPlaylists(int $scheduleStart, int $scheduleEnd): void
@@ -877,12 +879,15 @@ final class StationQueueScheduleStartCest extends CestAbstract
 
     private function startQueuedTrack(string $title, string $startedAt): void
     {
-        $track = array_find(
+        $this->startTrack($this->findQueuedTrack($title), $this->at($startedAt));
+    }
+
+    private function findQueuedTrack(string $title): StationQueue
+    {
+        return array_find(
             $this->di->get(StationQueueRepository::class)->getUnplayedQueue($this->getTestStation()),
             static fn(StationQueue $row): bool => $row->title === $title
         ) ?? throw new LogicException("No unplayed queue row titled \"{$title}\".");
-
-        $this->startTrack($track, $this->at($startedAt));
     }
 
     /**

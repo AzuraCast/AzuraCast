@@ -54,10 +54,7 @@ final class StationQueue implements
     public ?StationMedia $media = null {
         set {
             $this->media = $value;
-
-            if (null !== $value) {
-                $this->duration = $value->getCalculatedLength();
-            }
+            $this->updateDuration();
         }
     }
 
@@ -123,6 +120,13 @@ final class StationQueue implements
     public function updateVisibility(): void
     {
         $this->is_visible = !($this->playlist instanceof StationPlaylist) || !$this->playlist->is_jingle;
+    }
+
+    public function updateDuration(): void
+    {
+        if ($this->media !== null) {
+            $this->duration = $this->media->getCalculatedLength($this->station);
+        }
     }
 
     public function __toString(): string

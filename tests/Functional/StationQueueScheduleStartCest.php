@@ -16,7 +16,9 @@ use App\Entity\StationQueue;
 use App\Entity\StationSchedule;
 use App\Radio\AutoDJ\Annotations;
 use App\Radio\AutoDJ\Queue;
+use App\Radio\Backend\Liquidsoap\AutoCueCacheKey;
 use App\Radio\Backend\Liquidsoap\Command\FeedbackCommand;
+use App\Radio\Backend\Liquidsoap\Command\SaveCacheCommand;
 use App\Radio\Enums\CrossfadeModes;
 use Carbon\CarbonImmutable;
 use FunctionalTester;
@@ -503,6 +505,61 @@ final class StationQueueScheduleStartCest extends CestAbstract
         );
     }
 
+    /**
+     * @before setupComplete
+     */
+    public function programWithinScheduleByAutoCueHandOverIsPickedAndKept(FunctionalTester $I): void
+    {
+        $I->wantTo('Pick and keep a program track that starts within its schedule because of an AutoCue hand-over.');
+
+        $this->enableAutoCue();
+        $this->seedPlaylists(scheduleStart: 2100, scheduleEnd: 2200);
+
+        $sentTrack = $this->queueSentTrack(endsAt: '22:00:10');
+        $this->saveAutoCueHandOver($sentTrack, handsOverAt: '21:59:50');
+        $this->buildQueue();
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:50 Program 1', '22:09:50 Filler 1'],
+            $this->upcomingQueue()
+        );
+
+        $this->startSentTrack($sentTrack, offsetSeconds: 0);
+
+        $I->assertSame(
+            ['21:59:50 Program 1', '22:09:50 Filler 1', '22:13:50 Filler 2'],
+            $this->upcomingQueue()
+        );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function trackStartingTooEarlyAfterSavedAutoCueValuesIsReplaced(FunctionalTester $I): void
+    {
+        $I->wantTo('Replace a queued track that starts 16 seconds before its schedule once AutoCue values are saved.');
+
+        $this->enableAutoCue();
+        $this->seedPlaylists(scheduleStart: 2200, scheduleEnd: 2300);
+        $sentTrack = $this->buildQueueAfterSentTrack(nextTrackExpectedAt: '22:00:02');
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '22:00:02 Program 1', '22:10:02 Program 2'],
+            $this->upcomingQueue()
+        );
+        $I->assertEqualsWithDelta(242.0, $this->findQueuedTrack('Sent Track')->duration, 0.001);
+
+        // Liquidsoap analyses the sent track after fetching it
+        $this->saveAutoCueHandOver($sentTrack, handsOverAt: '21:59:44');
+        $this->buildQueue();
+
+        $I->assertSame(
+            ['21:56:00 Sent Track', '21:59:44 Filler 1', '22:03:44 Program 1'],
+            $this->upcomingQueue()
+        );
+        $I->assertEqualsWithDelta(227.0, $this->findQueuedTrack('Sent Track')->duration, 0.001);
+    }
+
     private function seedPlaylists(int $scheduleStart, int $scheduleEnd): void
     {
         $this->disableCrossfade();
@@ -733,12 +790,23 @@ final class StationQueueScheduleStartCest extends CestAbstract
 
     private function buildQueueAfterSentTrack(string $nextTrackExpectedAt): StationQueue
     {
+        $sentTrack = $this->queueSentTrack($nextTrackExpectedAt);
+        $this->buildQueue();
+
+        return $sentTrack;
+    }
+
+    /**
+     * Starts the current track and queues a sent track after it, whose file ends at the given time.
+     */
+    private function queueSentTrack(string $endsAt): StationQueue
+    {
         CarbonImmutable::setTestNow($this->at('21:52:00'));
 
         $currentTrack = $this->uploadMedia('Current Track', 240);
         $this->sendFeedback(['media_id' => (string) $currentTrack->id]);
 
-        $sentTrackLength = $this->at(self::SENT_TRACK_EXPECTED_AT)->diffInSeconds($this->at($nextTrackExpectedAt));
+        $sentTrackLength = $this->at(self::SENT_TRACK_EXPECTED_AT)->diffInSeconds($this->at($endsAt));
         $sentTrackMedia = $this->uploadMedia('Sent Track', $sentTrackLength);
 
         $sentTrack = StationQueue::fromMedia($this->getTestStation(), $sentTrackMedia);
@@ -748,9 +816,32 @@ final class StationQueueScheduleStartCest extends CestAbstract
         $this->em->flush();
         $this->em->clear();
 
-        $this->buildQueue();
-
         return $sentTrack;
+    }
+
+    /**
+     * Saves AutoCue values for the sent track the way Liquidsoap does after analysing it.
+     * It is cued in after 1 s and fades out over 3 s, the next track starts once the fade-out begins.
+     */
+    private function saveAutoCueHandOver(StationQueue $sentTrack, string $handsOverAt): void
+    {
+        $media = $sentTrack->media ?? throw new LogicException('The sent track has no media.');
+
+        $this->di->get(SaveCacheCommand::class)->run(
+            $this->getTestStation(),
+            true,
+            [
+                'cache_key' => (string) new AutoCueCacheKey($media->id, $media->mtime),
+                'data' => [
+                    'cue_in' => 1.0,
+                    'cue_out' => $this->at(self::SENT_TRACK_EXPECTED_AT)->diffInSeconds($this->at($handsOverAt)) + 4.0,
+                    'fade_in' => 0.0,
+                    'fade_out' => 3.0,
+                ],
+            ]
+        );
+
+        $this->em->clear();
     }
 
     /**
@@ -788,12 +879,15 @@ final class StationQueueScheduleStartCest extends CestAbstract
 
     private function startQueuedTrack(string $title, string $startedAt): void
     {
-        $track = array_find(
+        $this->startTrack($this->findQueuedTrack($title), $this->at($startedAt));
+    }
+
+    private function findQueuedTrack(string $title): StationQueue
+    {
+        return array_find(
             $this->di->get(StationQueueRepository::class)->getUnplayedQueue($this->getTestStation()),
             static fn(StationQueue $row): bool => $row->title === $title
         ) ?? throw new LogicException("No unplayed queue row titled \"{$title}\".");
-
-        $this->startTrack($track, $this->at($startedAt));
     }
 
     /**
@@ -844,6 +938,18 @@ final class StationQueueScheduleStartCest extends CestAbstract
 
         $backendConfig = $station->backend_config;
         $backendConfig->crossfade_type = CrossfadeModes::Disabled->value;
+        $station->backend_config = $backendConfig;
+
+        $this->em->persist($station);
+        $this->em->flush();
+    }
+
+    private function enableAutoCue(): void
+    {
+        $station = $this->getTestStation();
+
+        $backendConfig = $station->backend_config;
+        $backendConfig->enable_auto_cue = true;
         $station->backend_config = $backendConfig;
 
         $this->em->persist($station);

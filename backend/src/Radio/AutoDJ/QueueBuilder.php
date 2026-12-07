@@ -632,7 +632,7 @@ final class QueueBuilder implements EventSubscriberInterface
                     $memberStart = ExpectedPlayTime::afterTrack(
                         $context->station,
                         $memberStart,
-                        $memberEntry->duration
+                        $memberEntry
                     );
                 }
             }

@@ -53,7 +53,7 @@ final class Queue
             $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $currentSong->timestamp_start,
-                $currentSong->duration
+                $currentSong
             );
 
             if ($expectedPlayTime < $expectedCueTime) {
@@ -79,7 +79,7 @@ final class Queue
                 $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $queueRow->timestamp_cued,
-                    $queueRow->duration
+                    $queueRow
                 );
 
                 if (0 === $queueLength) {
@@ -102,7 +102,7 @@ final class Queue
                 $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedCueTime,
-                    $queueRow->duration
+                    $queueRow
                 );
 
                 // Only append to queue length for uncued songs.
@@ -115,7 +115,7 @@ final class Queue
             $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $expectedPlayTime,
-                $queueRow->duration
+                $queueRow
             );
 
             $lastSongId = $queueRow->song_id;
@@ -208,12 +208,12 @@ final class Queue
                 $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedCueTime,
-                    $queueRow->duration
+                    $queueRow
                 );
                 $expectedPlayTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedPlayTime,
-                    $queueRow->duration
+                    $queueRow
                 );
 
                 $queueLength++;
@@ -282,7 +282,7 @@ final class Queue
             $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $expectedPlayTime,
-                $queueRow->duration
+                $queueRow
             );
         }
 

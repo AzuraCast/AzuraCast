@@ -33,7 +33,7 @@ final class QueueRowTimes
             $queueRow->timestamp_played = $playTime;
             $queueRow->updateVisibility();
 
-            $playTime = ExpectedPlayTime::afterTrack($station, $playTime, $queueRow->duration);
+            $playTime = ExpectedPlayTime::afterTrack($station, $playTime, $queueRow);
         }
     }
 }

@@ -15,7 +15,6 @@ use App\Entity\StationRequest;
 use App\Event\Radio\AnnotateNextSong;
 use App\Radio\Backend\Liquidsoap\AutoCueCacheKey;
 use App\Utilities\Time;
-use App\Utilities\Types;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use RuntimeException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -160,110 +159,41 @@ final class Annotations implements EventSubscriberInterface
         ?array $metadata,
         float $duration,
     ): array {
-        $annotations = array_filter(
-            $metadata ?? [],
-            fn($row) => $row !== null
-        );
+        $amplify = $this->getAmplifyAnnotation($metadata[Meta::AMPLIFY] ?? null);
+        $cuePoints = CuePoints::fromMetadata($station, $metadata ?? [], $duration);
 
-        if (0 === count($annotations)) {
-            return [];
+        // If only amplify is specified, return just it to use it in other AutoCue/amplify functions.
+        if ($cuePoints === null) {
+            return ($amplify === null)
+                ? []
+                : ['liq_amplify' => $amplify];
         }
-
-        // If cue_out is negative, it's relative to the end of the track; recompute to be relative to the start.
-        if (
-            isset($annotations[Meta::CUE_OUT])
-            && $annotations[Meta::CUE_OUT] < 0.0
-        ) {
-            $cueOut = abs($annotations[Meta::CUE_OUT]);
-
-            if (0.0 === $cueOut) {
-                unset($annotations[Meta::CUE_OUT]);
-            }
-
-            if ($cueOut > $duration) {
-                unset($annotations[Meta::CUE_OUT]);
-            } else {
-                $annotations[Meta::CUE_OUT] = max(0, $duration - $cueOut);
-            }
-        }
-
-        // cue_out must be less than track duration.
-        if (
-            isset($annotations[Meta::CUE_OUT])
-            && $annotations[Meta::CUE_OUT] > $duration
-        ) {
-            unset($annotations[Meta::CUE_OUT]);
-        }
-
-        // cue_in must be less than track duration.
-        if (
-            isset($annotations[Meta::CUE_IN])
-            && $annotations[Meta::CUE_IN] > $duration
-        ) {
-            unset($annotations[Meta::CUE_IN]);
-        }
-
-        if (0 === count($annotations)) {
-            return [];
-        }
-
-        // Liquidsoap expects amplify to be in dB.
-        if (isset($annotations[Meta::AMPLIFY])) {
-            $amplify = trim((string) $annotations[Meta::AMPLIFY]);
-            if (!str_ends_with($amplify, 'dB')) {
-                $amplify .= ' dB';
-            }
-
-            $annotations[Meta::AMPLIFY] = $amplify;
-
-            // If only amplify is specified, return just it to use it in other AutoCue/amplify functions.
-            if (1 === count($annotations)) {
-                return [
-                    'liq_amplify' => $annotations[Meta::AMPLIFY],
-                ];
-            }
-        }
-
-        // Ensure default values for all annotations.
-        $annotations[Meta::CUE_IN] ??= 0.0;
-        $annotations[Meta::CUE_OUT] ??= $duration;
-
-        // cue_out must always be greater than cue_in.
-        if ($annotations[Meta::CUE_OUT] < $annotations[Meta::CUE_IN]) {
-            $annotations[Meta::CUE_IN] = 0.0;
-            $annotations[Meta::CUE_OUT] = $duration;
-        }
-
-        // start_next must be between cue_in and cue_out.
-        if (isset($annotations[Meta::CROSS_START_NEXT])) {
-            $startNext = $annotations[Meta::CROSS_START_NEXT];
-            if (
-                $startNext < $annotations[Meta::CUE_IN]
-                || $startNext > $annotations[Meta::CUE_OUT]
-            ) {
-                unset($annotations[Meta::CROSS_START_NEXT]);
-            }
-        }
-
-        $backendConfig = $station->backend_config;
-        $defaultFade = $backendConfig->isCrossfadeEnabled()
-            ? $backendConfig->crossfade
-            : 0.0;
-
-        $annotations[Meta::FADE_IN] ??= $defaultFade;
-        $annotations[Meta::FADE_OUT] ??= $defaultFade;
 
         return [
             'azuracast_autocue' => true,
-            'liq_amplify' => Types::stringOrNull($annotations[Meta::AMPLIFY] ?? null),
-            'autocue_cue_in' => Types::float($annotations[Meta::CUE_IN]),
-            'autocue_cue_out' => Types::float($annotations[Meta::CUE_OUT]),
-            'autocue_fade_in' => Types::float($annotations[Meta::FADE_IN]),
-            'autocue_fade_out' => Types::float($annotations[Meta::FADE_OUT]),
-            'autocue_start_next' => Types::floatOrNull(
-                $annotations[Meta::CROSS_START_NEXT] ?? null
-            ),
+            'liq_amplify' => $amplify,
+            'autocue_cue_in' => $cuePoints->cueIn,
+            'autocue_cue_out' => $cuePoints->cueOut,
+            'autocue_fade_in' => $cuePoints->fadeIn,
+            'autocue_fade_out' => $cuePoints->fadeOut,
+            'autocue_start_next' => $cuePoints->startNext,
         ];
+    }
+
+    /**
+     * Liquidsoap expects amplify to be in dB.
+     */
+    private function getAmplifyAnnotation(mixed $amplify): ?string
+    {
+        if ($amplify === null) {
+            return null;
+        }
+
+        $amplify = trim((string) $amplify);
+
+        return str_ends_with($amplify, 'dB')
+            ? $amplify
+            : $amplify . ' dB';
     }
 
     public function annotatePlaylist(AnnotateNextSong $event): void

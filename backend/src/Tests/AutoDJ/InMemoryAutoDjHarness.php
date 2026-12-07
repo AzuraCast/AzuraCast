@@ -110,7 +110,7 @@ final readonly class InMemoryAutoDjHarness
         return ExpectedPlayTime::afterTrack(
             $this->entities->station,
             $queueRow->timestamp_played ?? throw new LogicException('Queue row has no play time.'),
-            $queueRow->duration
+            $queueRow
         );
     }
 }

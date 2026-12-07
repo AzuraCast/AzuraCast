@@ -56,7 +56,7 @@ final class StationQueue implements
             $this->media = $value;
 
             if (null !== $value) {
-                $this->duration = $value->getCalculatedLength();
+                $this->duration = $value->getCalculatedLength($this->station);
             }
         }
     }

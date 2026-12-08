@@ -32,6 +32,7 @@ if [ ! -f "$ACME_DIR/ssl.crt" ]; then
             echo "Generating self-signed certificate..."
 
             openssl req -new -nodes -x509 -subj "/C=US/ST=Texas/L=Austin/O=IT/CN=localhost" \
+                -newkey rsa:4096 \
                 -days 365 -extensions v3_ca \
                 -keyout "$ACME_DIR/default.key" \
                 -out "$ACME_DIR/default.crt"

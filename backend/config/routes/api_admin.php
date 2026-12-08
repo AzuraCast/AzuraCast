@@ -30,7 +30,7 @@ return static function (RouteCollectorProxy $group) {
                     $group->post(
                         '/api-keys',
                         Controller\Api\Admin\ApiKeysController::class . ':createAction'
-                    );
+                    )->add(new Middleware\Permissions(GlobalPermissions::All));
 
                     $group->get(
                         '/api-key/{id}',

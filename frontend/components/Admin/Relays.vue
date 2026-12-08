@@ -64,8 +64,8 @@ const { timeConfig } = useAzuraCast();
 
 const { DateTime } = useLuxon();
 
-const dateTimeFormatter = (value: number) => {
-    return DateTime.fromSeconds(value).toLocaleString({
+const dateTimeFormatter = (value: string) => {
+    return DateTime.fromISO(value).toLocaleString({
         ...DateTime.DATETIME_SHORT,
         ...timeConfig,
     });

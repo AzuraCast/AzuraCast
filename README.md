@@ -40,6 +40,10 @@ your radio station can be managed via AzuraCast's web interface.
 Follow our **[installation guide](https://www.azuracast.com/docs/getting-started/installation/)** for instructions on
 how to install AzuraCast on your own server.
 
+You can also deploy it on a VPS with NodeRings:
+
+[![Deploy on NodeRings](https://noderings.com/badges/deploy-on-noderings.svg)](https://noderings.com/deploy/azuracast)
+
 ## License
 
 AzuraCast is licensed under

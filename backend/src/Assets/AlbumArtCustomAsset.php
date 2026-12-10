@@ -44,7 +44,7 @@ final class AlbumArtCustomAsset extends AbstractMultiPatternCustomAsset
 
     protected function getDefaultUrl(): string
     {
-        return $this->vite->getImagePath('img/generic_song.jpg');
+        return $this->vite->getImagePath('img/generic_song.webp');
     }
 
     public function upload(

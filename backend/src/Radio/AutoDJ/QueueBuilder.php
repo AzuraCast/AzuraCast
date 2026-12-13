@@ -1446,7 +1446,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * Walk up from a playlist through its group memberships, to check allowed_requests.
      *
      * A none slot only blocks while its group is enabled and can play now:
-     * - on its own, with a schedule that no parent covers
+     * - on its own, through a standalone schedule item while no parent's schedule covers it
      * - through enabled groups up to a scheduled root that is active
      *
      * Unscheduled roots don't count, so an unscheduled playlist can't block the whole station.
@@ -1500,7 +1500,7 @@ final class QueueBuilder implements EventSubscriberInterface
             return $group->schedule_items->count() > 0;
         }
 
-        // Scheduled groups play on their own while no parent's schedule covers them, same as roots
+        // Groups play on their own through standalone schedule items while no parent's schedule covers them
         if (
             $group->schedule_items->count() > 0
             && $this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime, standalone: true)
@@ -1524,7 +1524,7 @@ final class QueueBuilder implements EventSubscriberInterface
      *
      * It's reachable if one of these is true:
      * - is a top-level playlist
-     * - is scheduled on its own
+     * - plays on its own through a standalone schedule item
      * - is a member of a playable group inside its schedule window that is reachable itself
      *
      * A group between its interval plays (once per X songs / minutes / hour) still counts,
@@ -1541,7 +1541,7 @@ final class QueueBuilder implements EventSubscriberInterface
             return true;
         }
 
-        // Scheduled members play on their own while no ancestor group's schedule covers them
+        // Members play on their own through standalone schedule items while no ancestor group's schedule covers them
         if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $expectedPlayTime, standalone: true)) {
             return true;
         }

@@ -1501,10 +1501,7 @@ final class QueueBuilder implements EventSubscriberInterface
         }
 
         // Groups play on their own through standalone schedule items while no parent's schedule covers them
-        if (
-            $group->schedule_items->count() > 0
-            && $this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime, standalone: true)
-        ) {
+        if ($this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime, standalone: true)) {
             return true;
         }
 

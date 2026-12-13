@@ -101,7 +101,12 @@ final class StationScheduleRepository extends Repository
                 FROM App\Entity\StationSchedule ssc
                 LEFT JOIN ssc.playlist sp
                 LEFT JOIN ssc.streamer sst
-                WHERE (sp.station = :station AND sp.is_jingle = 0 AND sp.is_enabled = 1)
+                WHERE (
+                    sp.station = :station
+                    AND sp.is_jingle = 0
+                    AND sp.is_enabled = 1
+                    AND (ssc.play_only_via_groups = 0 OR sp.playlist_groups IS EMPTY)
+                )
                 OR (sst.station = :station AND sst.is_active = 1)
             DQL
         )->setParameter('station', $station)

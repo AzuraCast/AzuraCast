@@ -479,25 +479,18 @@ class Api_Stations_PlaylistsCest extends CestAbstract
 
         $this->putMembers($I, $group, [$member]);
 
-        $I->sendGet("{$listUrl}/schedule", ['start' => '2030-01-14', 'end' => '2030-01-14']);
-        $I->seeResponseCodeIs(200);
-
-        $eventRows = [];
-        foreach (Types::array(json_decode($I->grabResponse(), true, 512, JSON_THROW_ON_ERROR)) as $event) {
-            $event = Types::array($event);
-            $eventRows[] = [
-                Types::int($event['id'] ?? null),
-                substr(Types::string($event['start'] ?? null), 11, 5),
-            ];
-        }
-        sort($eventRows);
+        $expectedEventRows = [
+            [Types::string($lone['name'] ?? null), '09:00'],
+            [Types::string($member['name'] ?? null), '14:00'],
+        ];
 
         $I->assertSame(
-            [
-                [Types::int($member['id'] ?? null), '14:00'],
-                [Types::int($lone['id'] ?? null), '09:00'],
-            ],
-            $eventRows
+            $expectedEventRows,
+            $this->grabScheduleEventRows($I, "{$listUrl}/schedule", 'title')
+        );
+        $I->assertSame(
+            $expectedEventRows,
+            $this->grabScheduleEventRows($I, "/api/station/{$station->id}/schedule", 'name')
         );
     }
 
@@ -650,5 +643,26 @@ class Api_Stations_PlaylistsCest extends CestAbstract
             'days' => [],
             'play_only_via_groups' => $playOnlyViaGroups,
         ];
+    }
+
+    /**
+     * @return list<array{string, string}> Event name and start time (HH:MM), sorted by name
+     */
+    private function grabScheduleEventRows(FunctionalTester $I, string $scheduleUrl, string $nameKey): array
+    {
+        $I->sendGet($scheduleUrl, ['start' => '2030-01-14', 'end' => '2030-01-14']);
+        $I->seeResponseCodeIs(200);
+
+        $eventRows = [];
+        foreach (Types::array(json_decode($I->grabResponse(), true, 512, JSON_THROW_ON_ERROR)) as $event) {
+            $event = Types::array($event);
+            $eventRows[] = [
+                Types::string($event[$nameKey] ?? null),
+                substr(Types::string($event['start'] ?? null), 11, 5),
+            ];
+        }
+        sort($eventRows);
+
+        return $eventRows;
     }
 }

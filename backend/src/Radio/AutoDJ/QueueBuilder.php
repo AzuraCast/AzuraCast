@@ -1495,6 +1495,11 @@ final class QueueBuilder implements EventSubscriberInterface
             return false;
         }
 
+        // A scheduled root that passed the check above is inside its schedule window
+        if ($group->playlist_groups->count() === 0) {
+            return $group->schedule_items->count() > 0;
+        }
+
         // Scheduled groups play on their own while no parent's schedule covers them, same as roots
         if (
             $group->schedule_items->count() > 0

@@ -90,6 +90,15 @@
                 />
 
                 <form-group-checkbox
+                    v-if="isGroupMember"
+                    :id="'edit_form_play_only_via_groups_'+index"
+                    class="col-md-12"
+                    :field="r$.play_only_via_groups"
+                    :label="$gettext('Play Only via Playlist Groups')"
+                    :description="$gettext('While this scheduled window is active, this playlist only plays as part of its playlist groups. It does not play on its own.')"
+                />
+
+                <form-group-checkbox
                     v-if="form.source !== PlaylistSources.Requests"
                     :id="'edit_form_loop_once_'+index"
                     class="col-md-6"
@@ -157,11 +166,13 @@ interface PlaylistScheduleRow {
     prevent_requests: boolean;
     reset_queue_at_start: boolean;
     reset_queue_recursive: boolean;
+    play_only_via_groups: boolean;
 }
 
 const props = defineProps<{
     index: number;
     row: PlaylistScheduleRow;
+    isGroupMember: boolean;
 }>();
 
 const emit = defineEmits<(e: "remove") => void>();

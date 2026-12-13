@@ -62,6 +62,7 @@ final class StationScheduleRepository extends Repository
             $record->prevent_requests = $item['prevent_requests'] ?? false;
             $record->reset_queue_at_start = $item['reset_queue_at_start'] ?? false;
             $record->reset_queue_recursive = $item['reset_queue_recursive'] ?? false;
+            $record->play_only_via_groups = $item['play_only_via_groups'] ?? false;
 
             $this->em->persist($record);
         }

@@ -355,6 +355,20 @@ final class StationPlaylist implements
         return PlaylistRemoteTypes::Playlist === $this->remote_type;
     }
 
+    /**
+     * @return Collection<int, StationSchedule>
+     */
+    public function getStandaloneScheduleItems(): Collection
+    {
+        if ($this->playlist_groups->count() === 0) {
+            return $this->schedule_items;
+        }
+
+        return $this->schedule_items->filter(
+            static fn(StationSchedule $scheduleItem): bool => !$scheduleItem->play_only_via_groups
+        );
+    }
+
     public function __clone()
     {
         $this->played_at = null;

@@ -124,14 +124,11 @@ final class QueueBuilder implements EventSubscriberInterface
         $activePlaylistsByType = [];
 
         foreach ($playlists as $playlist) {
-            if ($playlist->playlist_groups->count() > 0) {
-                // Members only join the general rotation while no ancestor group's schedule covers it
-                if (
-                    $playlist->schedule_items->count() === 0
-                    || $this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $context->expectedPlayTime)
-                ) {
-                    continue;
-                }
+            if (
+                $playlist->playlist_groups->count() > 0
+                && $playlist->getStandaloneScheduleItems()->isEmpty()
+            ) {
+                continue;
             }
 
             if ($playlist->isPlayable($context->isInterrupting)) {
@@ -205,7 +202,7 @@ final class QueueBuilder implements EventSubscriberInterface
 
         foreach ($activePlaylistsByType[$currentPlaylistType] as $playlistId => $playlist) {
             /** @var StationPlaylist $playlist */
-            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime)) {
+            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime, standalone: true)) {
                 continue;
             }
 
@@ -1501,7 +1498,7 @@ final class QueueBuilder implements EventSubscriberInterface
         // Scheduled groups play on their own while no parent's schedule covers them, same as roots
         if (
             $group->schedule_items->count() > 0
-            && !$this->scheduler->isPlaylistCoveredByGroupScheduleAt($group, $expectedPlayTime)
+            && $this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime, standalone: true)
         ) {
             return true;
         }
@@ -1540,10 +1537,7 @@ final class QueueBuilder implements EventSubscriberInterface
         }
 
         // Scheduled members play on their own while no ancestor group's schedule covers them
-        if (
-            $playlist->schedule_items->count() > 0
-            && !$this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $expectedPlayTime)
-        ) {
+        if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $expectedPlayTime, standalone: true)) {
             return true;
         }
 
@@ -1650,17 +1644,8 @@ final class QueueBuilder implements EventSubscriberInterface
                 continue;
             }
 
-            // Mirrors assembleActivePlaylistsByType(): a scheduled member that is currently
-            // covered by an active ancestor chain cannot fire at the top level, so its
-            // request rules do not apply here.
-            if (
-                $playlist->playlist_groups->count() > 0
-                && $this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $expectedPlayTime)
-            ) {
-                continue;
-            }
-
-            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime)) {
+            // Like the general rotation, only groups playing on their own now apply their request rules here
+            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime, standalone: true)) {
                 continue;
             }
 

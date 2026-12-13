@@ -10715,6 +10715,10 @@ components:
               description: 'Also reset nested playlist groups and member playlists (playlist groups only). Members with preserve_queue_on_recursive_reset keep their queues.'
               type: boolean
               example: false
+            play_only_via_groups:
+              description: 'While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group.'
+              type: boolean
+              example: false
           type: object
     StationStreamer:
       description: 'Station streamers (DJ accounts) allowed to broadcast to a station.'

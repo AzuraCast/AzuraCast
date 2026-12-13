@@ -1,0 +1,56 @@
+{
+  "description": "A Requests-source playlist sits on an allowed_requests=none slot of an inner group. The inner group's own schedule item (10:00-14:00) has play_only_via_groups set. The inner group is inside an unscheduled mid group, inside an evening group scheduled 18:00-22:00. The Requests playlist is also on an any slot of an unscheduled Once-Per-30-Minutes alt group. At 11:00 the inner group cannot play on its own and no parent can reach it, so its none slot does not hold the request. The member serves the request via the alt group, or with the alt group disabled the global request queue plays it.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "inner-group-only-member-plays-request-via-alt",
+      "now": "2026-11-02T11:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "requests",
+          "media_ref": "mReq",
+          "from_request": true,
+          "playlist_chain_refs": [
+            "alt",
+            "requests"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inner-group-only-global-queue-plays-request",
+      "now": "2026-11-02T11:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "mReq",
+          "from_request": true,
+          "playlist_chain_refs": [],
+          "playlist_enabled_by_ref": {
+            "alt": false
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -12,7 +12,10 @@
             <form-basic-info
                 :avoids-duplicates-through-groups="isEditMode && avoidsDuplicatesThroughGroups"
             />
-            <form-schedule v-model:schedule-items="form.schedule_items" />
+            <form-schedule
+                v-model:schedule-items="form.schedule_items"
+                :is-group-member="isEditMode && isGroupMember"
+            />
             <playlist-link-list-tab
                 v-if="isEditMode && form.source === PlaylistSources.Playlists"
                 tab-id="playlist_members"
@@ -92,6 +95,10 @@ const playlistMembers = ref<PlaylistBreadcrumb[]>([]);
 const avoidsDuplicatesThroughGroups = computed(() =>
     playlistGroups.value.some((group) => group.avoids_duplicates),
 );
+
+const isGroupMember = computed(() => {
+    return playlistGroups.value.length > 0;
+});
 
 const {
     loading,

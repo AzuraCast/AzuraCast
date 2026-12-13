@@ -1,0 +1,43 @@
+{
+  "description": "A nested group (Once per 60 Minutes) whose only schedule item (11:00-13:00) has play_only_via_groups set does not play on its own before its parent group's window (12:00-14:00). Inside the parent window it plays via the parent while its item is active. After its item ends the parent skips it.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "before-parent-window-nested-group-does-not-play-standalone",
+      "now": "2018-01-15T11:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "none"
+        }
+      ]
+    },
+    {
+      "name": "inside-parent-window-nested-group-plays-via-parent",
+      "now": "2018-01-15T12:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "leaf",
+          "media_ref": "mLeaf",
+          "playlist_chain_refs": [
+            "top_grp",
+            "mid_grp",
+            "leaf"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group-only-item-ended-parent-skips-nested-group",
+      "now": "2018-01-15T13:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "none"
+        }
+      ]
+    }
+  ]
+}

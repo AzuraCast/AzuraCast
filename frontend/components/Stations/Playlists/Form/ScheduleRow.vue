@@ -95,7 +95,7 @@
                     class="col-md-12"
                     :field="r$.play_only_via_groups"
                     :label="$gettext('Play Only via Playlist Groups')"
-                    :description="$gettext('While this scheduled window is active, this playlist only plays as part of its playlist groups. It does not play on its own.')"
+                    :description="$gettext('While this scheduled window is active, this playlist only plays as part of its playlist groups. It does not play on its own. Blocking the request queue then only applies while this playlist can play.')"
                 />
 
                 <form-group-checkbox

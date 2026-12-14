@@ -139,7 +139,7 @@ final class StationSchedule implements IdentifiableEntityInterface
 
     #[
         OA\Property(
-            description: "While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group.",
+            description: "While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group. With prevent_requests, the request queue is only blocked while the playlist can play.",
             example: false
         ),
         ORM\Column

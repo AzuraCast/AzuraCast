@@ -113,7 +113,7 @@ final class ListAction extends AbstractSearchableListAction
 
             /** @var StationPlaylist $playlist */
             foreach ($playlists as $playlist) {
-                if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, true)) {
+                if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)) {
                     $ids[] = $playlist->id;
                 }
             }

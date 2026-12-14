@@ -166,6 +166,16 @@ final class PlaylistGroupScheduleCoverageTest extends Unit
         self::assertFalse($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, standalone: true));
     }
 
+    public function testMemberWithoutScheduleItemsIsNotScheduledToPlayStandalone(): void
+    {
+        $harness = $this->createHarness();
+        $playlist = $harness->entities->playlistForRef('mid_grp');
+        $now = CarbonImmutable::parse('2018-01-15T03:30:00+00:00');
+
+        self::assertTrue($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now));
+        self::assertFalse($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, standalone: true));
+    }
+
     public function testMemberWithOnlyGroupOnlyItemsIsNotScheduledToPlayStandalone(): void
     {
         $harness = $this->createHarness('queuing/group-member-only-via-groups');

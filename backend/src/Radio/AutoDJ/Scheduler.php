@@ -114,6 +114,9 @@ final class Scheduler
         return $shouldPlay;
     }
 
+    /**
+     * @param bool $standalone Only count a group member's standalone schedule items.
+     */
     public function isPlaylistScheduledToPlayNow(
         StationPlaylist $playlist,
         DateTimeImmutable $now,

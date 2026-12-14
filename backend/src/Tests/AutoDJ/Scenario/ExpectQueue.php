@@ -16,6 +16,8 @@ final class ExpectQueue
      * @param string[] $mediaAnyOf Keyed by media ref
      * @param ?string[] $playlistChainRefs Playlist refs from root to direct
      * @param ?list<ExpectQueue> $entries Per-entry expectations for a multi-entry build; also asserts the entry count
+     * @param ?float $duration Queue row duration in seconds
+     * @param ?string $customUri Queue row URI of a remote URL entry
      */
     public function __construct(
         public readonly ExpectQueueMode $mode,
@@ -27,6 +29,8 @@ final class ExpectQueue
         public readonly ?bool $fromRequest,
         public readonly ?array $playlistChainRefs = null,
         public readonly ?array $entries = null,
+        public readonly ?float $duration = null,
+        public readonly ?string $customUri = null,
     ) {
     }
 
@@ -62,6 +66,8 @@ final class ExpectQueue
                     array_values(Types::array($data['entries']))
                 )
                 : null,
+            duration: Types::floatOrNull($data['duration'] ?? null),
+            customUri: Types::stringOrNull($data['custom_uri'] ?? null),
         );
     }
 }

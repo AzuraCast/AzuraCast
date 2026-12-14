@@ -319,6 +319,23 @@ final class AutoDjIntegrationCest extends CestAbstract
             );
         }
 
+        if ($expect->duration !== null) {
+            $I->assertEqualsWithDelta(
+                $expect->duration,
+                (float) $first->duration,
+                0.001,
+                "[{$label}] Queue row duration"
+            );
+        }
+
+        if ($expect->customUri !== null) {
+            $I->assertSame(
+                $expect->customUri,
+                $first->autodj_custom_uri,
+                "[{$label}] Queue row custom URI"
+            );
+        }
+
         if ($expect->mode === ExpectQueueMode::Exact) {
             if ($expect->playlistRef !== null) {
                 $I->assertSame(

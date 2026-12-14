@@ -43,6 +43,9 @@ The `doc-examples/` fixtures back the examples on the "Playlist Group Examples" 
   - The docs repo keeps a byte-identical copy at `public/downloads/playlist-examples/<example>.json`
   - Changes to a dump must be mirrored there, and changes to a sequence in the docs text
 - Dumps only contain generic data (station "Demo Radio", `Current Artist 1 - Current Song 1` style tracks) since users import them and the docs screenshots are taken from them
+- A fixture named `<example>-<variation>` backs one of an example's "Variations" instead
+  - It reuses the example's media and only changes what the variation describes
+  - Its dump is offered as a download too, next to the example's
 
 Fixtures must be placed exactly one directory deep under `tests/_data/autodj/`.
 

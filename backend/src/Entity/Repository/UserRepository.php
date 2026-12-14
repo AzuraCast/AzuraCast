@@ -37,6 +37,7 @@ final class UserRepository extends Repository
         }
 
         // Verify a password (and do nothing with it) to avoid timing attacks on authentication.
+        // @phpstan-ignore-next-line function.resultUnused Intentionally unused.
         password_verify(
             $password,
             '$argon2id$v=19$m=65536,t=4,p=1$WHptOW0xM1UweHp0ZXpmNg$qC5anR37sV/G8k7l09eLKLHukkUD7e5csUdbmjGYsgs'

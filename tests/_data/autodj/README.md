@@ -43,6 +43,9 @@ The `doc-examples/` fixtures back the examples on the "Playlist Group Examples" 
   - The docs repo keeps a byte-identical copy at `public/downloads/playlist-examples/<example>.json`
   - Changes to a dump must be mirrored there, and changes to a sequence in the docs text
 - Dumps only contain generic data (station "Demo Radio", `Current Artist 1 - Current Song 1` style tracks) since users import them and the docs screenshots are taken from them
+- A fixture named `<example>-<variation>` backs one of an example's "Variations" instead
+  - It reuses the example's media and only changes what the variation describes
+  - Its dump is offered as a download too, next to the example's
 
 Fixtures must be placed exactly one directory deep under `tests/_data/autodj/`.
 
@@ -134,7 +137,9 @@ For a quick reference example of the scenario format see the following .json str
               "playlist_ref": "<playlistRef>",
               "media_ref": "<mediaRef>"
             }
-          ]
+          ],
+          "duration": 3600,
+          "custom_uri": "http://example.com/stream.mp3"
         }
       ]
     }
@@ -171,6 +176,8 @@ For a quick reference example of the scenario format see the following .json str
     - `distinct` (media must not repeat within a shuffle cycle)
     - `from_request` (assert the pick did / did not come from a request)
     - `playlist_chain_refs` (assert the entry's playlist chain, root to direct)
+    - `duration` (assert the queue row's duration in seconds)
+    - `custom_uri` (assert the queue row's URI, set for remote URL entries)
     - `entries` (assert all entries of a multi-entry build, e.g. a merged block)
       - a list of per-entry objects supporting `mode`, `playlist_ref`, `media_ref`, `media_any_of`, `from_request` and `playlist_chain_refs`
       - also asserts the build's entry count
@@ -247,6 +254,13 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - a group without schedule items is as always active
     - a disabled group anywhere in the chain doesn't take precedence, so the member plays standalone
     - members without their own schedule are only reachable through their groups
+    - only schedule items without `play_only_via_groups` let a member play standalone
+      - Items with the flag still limit when the member can play inside its groups
+      - Items with the flag still set the `duration` of a remote stream member that its group queues
+      - A member whose items all have the flag is only reachable through its groups
+      - The flag has no effect on playlists that are not members of a group
+      - The request rules (standalone requests playlists, scheduled groups) use the same items
+      - Items with the flag only block the request queue (`prevent_requests`) while the playlist can actually play
 - **History-based gating**
   - Built rows get their expected play time, visibility and played state the way the AutoDJ `Queue` assigns them:
     - the play time is the build's `now`, following rows of a multi-row build are spaced by track length minus the crossfade overlap
@@ -342,6 +356,9 @@ Unless noted, every item below behaves identically in-memory and in integration.
   - Assert it with `expect_sequence` (a real build) rather than `expect_should_play`
     - The scheduler does not filter on source and would report it as schedulable
     - A `remote_type: "playlist"` source is played via an HTTP fetch and is out of scope for these fixtures
+  - A playlist group still queues a remote stream member
+    - The queue row gets the stream URL as its `custom_uri`
+    - Its `duration` is the length of the member's active schedule item
 
 ## Determinism rules
 

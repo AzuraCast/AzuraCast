@@ -124,14 +124,11 @@ final class QueueBuilder implements EventSubscriberInterface
         $activePlaylistsByType = [];
 
         foreach ($playlists as $playlist) {
-            if ($playlist->playlist_groups->count() > 0) {
-                // Members only join the general rotation while no ancestor group's schedule covers it
-                if (
-                    $playlist->schedule_items->count() === 0
-                    || $this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $context->expectedPlayTime)
-                ) {
-                    continue;
-                }
+            if (
+                $playlist->playlist_groups->count() > 0
+                && $playlist->getStandaloneScheduleItems()->isEmpty()
+            ) {
+                continue;
             }
 
             if ($playlist->isPlayable($context->isInterrupting)) {
@@ -205,7 +202,7 @@ final class QueueBuilder implements EventSubscriberInterface
 
         foreach ($activePlaylistsByType[$currentPlaylistType] as $playlistId => $playlist) {
             /** @var StationPlaylist $playlist */
-            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime)) {
+            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime, standalone: true)) {
                 continue;
             }
 
@@ -1449,7 +1446,7 @@ final class QueueBuilder implements EventSubscriberInterface
      * Walk up from a playlist through its group memberships, to check allowed_requests.
      *
      * A none slot only blocks while its group is enabled and can play now:
-     * - on its own, with a schedule that no parent covers
+     * - on its own, through a standalone schedule item while no parent's schedule covers it
      * - through enabled groups up to a scheduled root that is active
      *
      * Unscheduled roots don't count, so an unscheduled playlist can't block the whole station.
@@ -1498,11 +1495,13 @@ final class QueueBuilder implements EventSubscriberInterface
             return false;
         }
 
-        // Scheduled groups play on their own while no parent's schedule covers them, same as roots
-        if (
-            $group->schedule_items->count() > 0
-            && !$this->scheduler->isPlaylistCoveredByGroupScheduleAt($group, $expectedPlayTime)
-        ) {
+        // A scheduled root that passed the check above is inside its schedule window
+        if ($group->playlist_groups->count() === 0) {
+            return $group->schedule_items->count() > 0;
+        }
+
+        // Groups play on their own through standalone schedule items while no parent's schedule covers them
+        if ($this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime, standalone: true)) {
             return true;
         }
 
@@ -1522,7 +1521,7 @@ final class QueueBuilder implements EventSubscriberInterface
      *
      * It's reachable if one of these is true:
      * - is a top-level playlist
-     * - is scheduled on its own
+     * - plays on its own through a standalone schedule item
      * - is a member of a playable group inside its schedule window that is reachable itself
      *
      * A group between its interval plays (once per X songs / minutes / hour) still counts,
@@ -1539,11 +1538,8 @@ final class QueueBuilder implements EventSubscriberInterface
             return true;
         }
 
-        // Scheduled members play on their own while no ancestor group's schedule covers them
-        if (
-            $playlist->schedule_items->count() > 0
-            && !$this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $expectedPlayTime)
-        ) {
+        // Members play on their own through standalone schedule items while no ancestor group's schedule covers them
+        if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $expectedPlayTime, standalone: true)) {
             return true;
         }
 
@@ -1591,21 +1587,33 @@ final class QueueBuilder implements EventSubscriberInterface
             }
 
             foreach ($playlist->schedule_items as $scheduleItem) {
+                if (!$scheduleItem->prevent_requests) {
+                    continue;
+                }
+
                 if (
-                    $scheduleItem->prevent_requests
-                    && $this->scheduler->shouldSchedulePlayNow(
+                    !$this->scheduler->shouldSchedulePlayNow(
                         $scheduleItem,
                         $station->getTimezoneObject(),
                         $expectedPlayTime,
                         excludeSpecialRules: true
                     )
                 ) {
-                    $this->logger->debug(sprintf(
-                        'Schedule item on playlist "%s" is blocking the global request queue.',
-                        $playlist->name
-                    ));
-                    return;
+                    continue;
                 }
+
+                if (
+                    $scheduleItem->play_only_via_groups
+                    && !$this->isPlaylistReachableInHierarchy($playlist, $expectedPlayTime)
+                ) {
+                    continue;
+                }
+
+                $this->logger->debug(sprintf(
+                    'Schedule item on playlist "%s" is blocking the global request queue.',
+                    $playlist->name
+                ));
+                return;
             }
         }
 
@@ -1650,17 +1658,8 @@ final class QueueBuilder implements EventSubscriberInterface
                 continue;
             }
 
-            // Mirrors assembleActivePlaylistsByType(): a scheduled member that is currently
-            // covered by an active ancestor chain cannot fire at the top level, so its
-            // request rules do not apply here.
-            if (
-                $playlist->playlist_groups->count() > 0
-                && $this->scheduler->isPlaylistCoveredByGroupScheduleAt($playlist, $expectedPlayTime)
-            ) {
-                continue;
-            }
-
-            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime)) {
+            // Like the general rotation, only groups playing on their own now apply their request rules here
+            if (!$this->scheduler->shouldPlaylistPlayNow($playlist, $expectedPlayTime, standalone: true)) {
                 continue;
             }
 

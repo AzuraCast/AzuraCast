@@ -1,0 +1,40 @@
+{
+  "description": "A remote stream member (General Rotation) whose only schedule item (10:00-12:00) has play_only_via_groups set is still queued through its group (10:00-12:00, 21:00-22:00). The flagged item still sets how long the queued stream plays. At 21:30 the flagged item is not active, so the group skips the remote stream and plays its other member.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "group-window-start-remote-member-plays-via-group",
+      "now": "2018-01-15T10:00:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "remote",
+          "playlist_chain_refs": [
+            "daytime",
+            "remote"
+          ],
+          "duration": 7200,
+          "custom_uri": "http://example.com/stream.mp3"
+        }
+      ]
+    },
+    {
+      "name": "group-skips-remote-member-outside-its-group-only-item",
+      "now": "2018-01-15T21:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "music",
+          "media_ref": "mMusic",
+          "playlist_chain_refs": [
+            "daytime",
+            "music"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -40,7 +40,8 @@ final class Scheduler
 
     public function shouldPlaylistPlayNow(
         StationPlaylist $playlist,
-        ?DateTimeImmutable $now = null
+        ?DateTimeImmutable $now = null,
+        bool $standalone = false
     ): bool {
         $this->logger->pushProcessor(
             function (LogRecord $record) use ($playlist) {
@@ -54,7 +55,7 @@ final class Scheduler
 
         $now ??= Time::nowUtc();
 
-        if (!$this->isPlaylistScheduledToPlayNow($playlist, $now)) {
+        if (!$this->isPlaylistScheduledToPlayNow($playlist, $now, standalone: $standalone)) {
             $this->logger->debug('Playlist is not scheduled to play now.');
             $this->logger->popProcessor();
             return false;
@@ -113,11 +114,20 @@ final class Scheduler
         return $shouldPlay;
     }
 
+    /**
+     * @param bool $standalone Only count a group member's standalone schedule items, and only while no ancestor
+     *                         group's schedule covers it.
+     */
     public function isPlaylistScheduledToPlayNow(
         StationPlaylist $playlist,
         DateTimeImmutable $now,
-        bool $excludeSpecialRules = false
+        bool $excludeSpecialRules = false,
+        bool $standalone = false
     ): bool {
+        if ($standalone && $playlist->playlist_groups->count() > 0) {
+            return $this->isMemberScheduledToPlayStandaloneNow($playlist, $now, $excludeSpecialRules);
+        }
+
         $scheduleItems = $playlist->schedule_items;
 
         if (0 === $scheduleItems->count()) {
@@ -751,6 +761,27 @@ final class Scheduler
         $playOnceDays = $schedule->days;
         return empty($playOnceDays)
             || in_array($dayToCheck, $playOnceDays, true);
+    }
+
+    /**
+     * A schedule-active ancestor group takes precedence over the member's own schedule items.
+     */
+    private function isMemberScheduledToPlayStandaloneNow(
+        StationPlaylist $member,
+        DateTimeImmutable $now,
+        bool $excludeSpecialRules
+    ): bool {
+        if ($this->isPlaylistCoveredByGroupScheduleAt($member, $now)) {
+            $this->logger->debug('Playlist plays via its playlist group now instead of on its own.');
+            return false;
+        }
+
+        return $this->getActiveScheduleFromCollection(
+            $member->getStandaloneScheduleItems(),
+            $member->station->getTimezoneObject(),
+            $now,
+            $excludeSpecialRules
+        ) !== null;
     }
 
     /**

@@ -225,7 +225,7 @@ final class ConfigWriter implements EventSubscriberInterface
                 $playlistVarName .= '_' . $playlist->id;
             }
 
-            $scheduleItems = $playlist->schedule_items;
+            $scheduleItems = $playlist->getStandaloneScheduleItems();
 
             $playlistVarNames[] = $playlistVarName;
             $playlistConfigLines = [];
@@ -274,8 +274,12 @@ final class ConfigWriter implements EventSubscriberInterface
                 $remoteUrlFunc = 'mksafe(buffer(buffer=' . $buffer . '., '
                     . $inputFunc . '(' . self::toRawString($remoteUrl) . ')))';
 
-                if (0 === $scheduleItems->count()) {
+                if ($playlist->schedule_items->count() === 0) {
                     $fallbackRemoteUrl = $remoteUrlFunc;
+                    continue;
+                }
+
+                if ($scheduleItems->count() === 0) {
                     continue;
                 }
 
@@ -301,8 +305,8 @@ final class ConfigWriter implements EventSubscriberInterface
 
             $event->appendLines($playlistConfigLines);
 
-            // Playlists that are members of groups are only switched in Liquidsoap when they
-            // are scheduled since groups cannot be expressed in Liquidsoap
+            // Playlists that are members of groups are only switched in Liquidsoap through their
+            // standalone schedule items since groups cannot be expressed in Liquidsoap
             if ($playlist->playlist_groups->count() > 0 && $scheduleItems->count() === 0) {
                 continue;
             }

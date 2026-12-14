@@ -115,7 +115,8 @@ final class Scheduler
     }
 
     /**
-     * @param bool $standalone Only count a group member's standalone schedule items.
+     * @param bool $standalone Only count a group member's standalone schedule items, and only while no ancestor
+     *                         group's schedule covers it.
      */
     public function isPlaylistScheduledToPlayNow(
         StationPlaylist $playlist,

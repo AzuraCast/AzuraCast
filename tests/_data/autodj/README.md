@@ -257,6 +257,7 @@ Unless noted, every item below behaves identically in-memory and in integration.
       - A member whose items all have the flag is only reachable through its groups
       - The flag has no effect on playlists that are not members of a group
       - The request rules (standalone requests playlists, scheduled groups) use the same items
+      - Items with the flag only block the request queue (`prevent_requests`) while the playlist can actually play
 - **History-based gating**
   - Built rows get their expected play time, visibility and played state the way the AutoDJ `Queue` assigns them:
     - the play time is the build's `now`, following rows of a multi-row build are spaced by track length minus the crossfade overlap

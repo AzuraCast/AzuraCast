@@ -92,7 +92,7 @@
                 <form-group-checkbox
                     v-if="isGroupMember"
                     :id="'edit_form_play_only_via_groups_'+index"
-                    class="col-md-12"
+                    class="col-md-6"
                     :field="r$.play_only_via_groups"
                     :label="$gettext('Play Only via Playlist Groups')"
                     :description="$gettext('While this scheduled window is active, this playlist only plays as part of its playlist groups. It does not play on its own. Blocking the request queue then only applies while this playlist can play.')"

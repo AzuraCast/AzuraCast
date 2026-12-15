@@ -52,6 +52,7 @@ final class AutoDjIntegrationCest extends CestAbstract
             static fn(array $row): bool => (
                 $row['case']->expectShouldPlay !== []
                 || $row['case']->expectSchedulePlay !== []
+                || $row['case']->expectRequestable !== []
             )
         );
     }
@@ -99,6 +100,14 @@ final class AutoDjIntegrationCest extends CestAbstract
                     $expected,
                     $scheduler->shouldSchedulePlayNow($schedule, $playlist->station->getTimezoneObject(), $now),
                     "shouldSchedulePlayNow('{$key}')"
+                );
+            }
+
+            foreach ($case->expectRequestable as $ref => $expected) {
+                $I->assertSame(
+                    $expected,
+                    $scheduler->isPlaylistRequestableNow($playlistsByRef[$ref], $now),
+                    "isPlaylistRequestableNow('{$ref}')"
                 );
             }
         } finally {

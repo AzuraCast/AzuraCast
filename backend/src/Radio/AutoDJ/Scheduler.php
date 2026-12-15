@@ -6,6 +6,7 @@ namespace App\Radio\AutoDJ;
 
 use App\Container\EntityManagerAwareTrait;
 use App\Container\LoggerAwareTrait;
+use App\Entity\Enums\PlaylistGroupAllowedRequests;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Repository\StationPlaylistMediaRepository;
@@ -246,6 +247,159 @@ final class Scheduler
 
         foreach ($group->playlist_groups as $spg) {
             if ($this->isGroupChainActiveAt($spg->playlist_group, $now, $visitedIdsInChain)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Only checks schedule windows.
+     */
+    public function isPlaylistRequestableNow(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now
+    ): bool {
+        return $playlist->isRequestable()
+            && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+            && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
+            && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
+    }
+
+    /**
+     * Walk up from a playlist through its group memberships to check it can actually play now.
+     *
+     * It's reachable if one of these is true:
+     * - it is a top-level playlist
+     * - it plays on its own through a standalone schedule item
+     * - it is a member of a playable group inside its schedule window that is reachable itself
+     *
+     * A group between its interval plays (once per X songs / minutes / hour) counts as reachable,
+     * so requests wait for the group's next play instead of going through the global queue.
+     *
+     * @param bool $scheduleOnly Only check schedule windows
+     * @param int[] $visitedIds
+     */
+    public function isPlaylistReachableInHierarchy(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        bool $scheduleOnly = false,
+        array $visitedIds = []
+    ): bool {
+        if ($playlist->playlist_groups->count() === 0) {
+            return true;
+        }
+
+        // Members play on their own through standalone schedule items while no ancestor group's schedule covers them
+        if (
+            $this->isPlaylistScheduledToPlayNow(
+                $playlist,
+                $now,
+                excludeSpecialRules: $scheduleOnly,
+                standalone: true
+            )
+        ) {
+            return true;
+        }
+
+        $visitedIds[] = $playlist->id;
+
+        foreach ($playlist->playlist_groups as $membership) {
+            $group = $membership->playlist_group;
+
+            if (
+                in_array($group->id, $visitedIds, true)
+                || !$group->isPlayable()
+                || !$this->isPlaylistScheduledToPlayNow($group, $now, excludeSpecialRules: $scheduleOnly)
+            ) {
+                continue;
+            }
+
+            if ($this->isPlaylistReachableInHierarchy($group, $now, $scheduleOnly, $visitedIds)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Walk up from a playlist through its group memberships, to check allowed_requests.
+     *
+     * A none slot only blocks while its group is enabled and can play now:
+     * - on its own, through a standalone schedule item while no parent's schedule covers it
+     * - through enabled groups up to a scheduled top-level group that is active
+     *
+     * Unscheduled top-level groups don't count, so an unscheduled playlist can't block the whole station.
+     *
+     * @param bool $scheduleOnly Only check schedule windows
+     */
+    public function areRequestsBlockedByAncestors(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        bool $scheduleOnly = false
+    ): bool {
+        foreach ($playlist->playlist_groups as $membership) {
+            if (
+                $membership->allowed_requests === PlaylistGroupAllowedRequests::None
+                && $this->canGroupPlayNow($membership->playlist_group, $now, $scheduleOnly)
+            ) {
+                $this->logger->debug(sprintf(
+                    'Requests blocked for "%s", ancestor group membership has allowed_requests=none.',
+                    $playlist->name
+                ));
+                return true;
+            }
+
+            if ($this->areRequestsBlockedByAncestors($membership->playlist_group, $now, $scheduleOnly)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Walk up from a group and return whether it can play now, on its own or through a chain of
+     * enabled parents up to a scheduled top-level group.
+     *
+     * @param bool $scheduleOnly Only check schedule windows
+     * @param int[] $visitedIds
+     */
+    private function canGroupPlayNow(
+        StationPlaylist $group,
+        DateTimeImmutable $now,
+        bool $scheduleOnly,
+        array $visitedIds = []
+    ): bool {
+        if (!$group->is_enabled || in_array($group->id, $visitedIds, true)) {
+            return false;
+        }
+
+        // Parents skip a group that can't play now, so it doesn't play through them either
+        if (
+            $scheduleOnly
+                ? !$this->isPlaylistScheduledToPlayNow($group, $now, excludeSpecialRules: true)
+                : !$this->shouldPlaylistPlayNow($group, $now)
+        ) {
+            return false;
+        }
+
+        // A scheduled top-level group that passed the check above is inside its schedule window
+        if ($group->playlist_groups->count() === 0) {
+            return $group->schedule_items->count() > 0;
+        }
+
+        // Groups play on their own through standalone schedule items while no parent's schedule covers them
+        if ($this->isPlaylistScheduledToPlayNow($group, $now, excludeSpecialRules: $scheduleOnly, standalone: true)) {
+            return true;
+        }
+
+        $visitedIds[] = $group->id;
+
+        foreach ($group->playlist_groups as $parentMembership) {
+            if ($this->canGroupPlayNow($parentMembership->playlist_group, $now, $scheduleOnly, $visitedIds)) {
                 return true;
             }
         }

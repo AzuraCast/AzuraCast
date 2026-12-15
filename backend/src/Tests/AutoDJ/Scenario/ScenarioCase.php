@@ -11,6 +11,7 @@ final class ScenarioCase
     /**
      * @param array<string, bool> $expectShouldPlay Keyed by playlist ref
      * @param array<string, bool> $expectSchedulePlay Keyed by <playlistRef>#<scheduleIndex>
+     * @param array<string, bool> $expectRequestable Keyed by playlist ref
      * @param ExpectSequenceStep[] $expectSequence
      */
     public function __construct(
@@ -20,6 +21,7 @@ final class ScenarioCase
         public readonly ScenarioRuntime $runtime,
         public readonly array $expectShouldPlay,
         public readonly array $expectSchedulePlay,
+        public readonly array $expectRequestable,
         public readonly array $expectSequence,
         public readonly ?ScenarioSimulation $simulation,
     ) {
@@ -42,6 +44,10 @@ final class ScenarioCase
             expectSchedulePlay: array_map(
                 static fn(mixed $expected): bool => Types::bool($expected),
                 Types::array($data['expect_schedule_play'] ?? [])
+            ),
+            expectRequestable: array_map(
+                static fn(mixed $expected): bool => Types::bool($expected),
+                Types::array($data['expect_requestable'] ?? [])
             ),
             expectSequence: array_map(
                 static fn(mixed $step): ExpectSequenceStep => ExpectSequenceStep::fromArray(Types::array($step)),

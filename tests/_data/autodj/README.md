@@ -112,6 +112,9 @@ For a quick reference example of the scenario format see the following .json str
       "expect_schedule_play": {
         "<playlistRef>#0": true
       },
+      "expect_requestable": {
+        "<playlistRef>": true
+      },
       "expect_sequence": [
         {
           "now": "2018-01-15T12:30:00+00:00",
@@ -164,6 +167,9 @@ For a quick reference example of the scenario format see the following .json str
   - keyed by playlist ref
 - `expect_schedule_play`
   - keyed by `<playlistRef>#<scheduleIndex>`
+- `expect_requestable`
+  - keyed by playlist ref
+  - whether the playlist offers its tracks for listener requests at `now` (the public request list and request submissions)
 - `expect_sequence`
   - one step per successive build
   - per step:
@@ -202,6 +208,9 @@ Each case carries one or more expectation blocks, run by different test classes:
 
 - `expect_should_play` / `expect_schedule_play`
   - Assert scheduler eligibility (`shouldPlaylistPlayNow` and `shouldSchedulePlayNow`),
+    - Run by `SchedulerCasesTest`
+- `expect_requestable`
+  - Assert which playlists offer requests (`isPlaylistRequestableNow`)
     - Run by `SchedulerCasesTest`
 - `expect_sequence`
   - Assert the tracks `QueueBuilder` selects to play
@@ -315,12 +324,21 @@ Unless noted, every item below behaves identically in-memory and in integration.
       - Merged groups start it in the same build too
     - A permitted request takes the place of that next member
       - Members a pass would skip before it are marked played as well, so they don't come back later in the cycle
+    - The global queue plays the oldest pending request that every such group permits
+      - A request a group doesn't permit stays pending without holding back the requests behind it
   - A `Requests`-source member inside a merged group serves multiple requests per block:
     - A `consecutive_plays: N` member serves up to N requests back to back
     - A `play_full_cycle` member drains all currently playable requests before advancing
   - Playlist-served request picks skip any request whose track duplicates the recent history (including the in-progress block's picks); the skipped request stays pending and untouched
 - **Requestable rule**
   - A track is only requestable if it sits on at least one enabled playlist with `include_in_requests`
+  - Such a playlist only offers its tracks for requests while it can play (`expect_requestable`)
+    - A top-level playlist can play inside its schedule window, or always without a schedule
+    - A group member can play on its own through a standalone schedule item, or through a chain of enabled groups inside their schedule windows
+      - If it has schedule items of its own, it also has to be inside one of them
+    - A group slot with `allowed_requests: none` stops the playlists below it from offering requests while the group holding the slot can play
+    - Only schedule windows count: a `loop_once` or `single_track` playlist that already played in its window, or a group between its interval plays, still counts
+  - Seeded `requests` don't go through this rule, so they can be for tracks whose playlists can't play at `now`
   - The integration importer only generates playlist-referenced media
     - So every `requests` media must live on such a playlist
     - Reuse one where it exists, otherwise add an Advanced (`type: custom`) requestable library playlist

@@ -7,12 +7,15 @@ namespace App\Entity\Repository;
 use App\Entity\Api\StationPlaylistQueue;
 use App\Entity\Station;
 use App\Entity\StationMedia;
+use App\Entity\StationPlaylist;
+use App\Entity\StationPlaylistMedia;
 use App\Entity\StationRequest;
 use App\Radio\AutoDJ;
 use App\Radio\AutoDJ\RecentSongHistory;
 use App\Utilities\Time;
 use DateTimeImmutable;
 use Exception as PhpException;
+use Psr\Cache\CacheItemPoolInterface;
 
 /**
  * @extends AbstractStationBasedRepository<StationRequest>
@@ -21,8 +24,12 @@ final class StationRequestRepository extends AbstractStationBasedRepository
 {
     protected string $entityClass = StationRequest::class;
 
+    private const int REQUESTABLE_PLAYLISTS_CACHE_SECONDS = 60;
+
     public function __construct(
         private readonly AutoDJ\DuplicatePrevention $duplicatePrevention,
+        private readonly AutoDJ\Scheduler $scheduler,
+        private readonly CacheItemPoolInterface $psr6Cache,
     ) {
     }
 
@@ -47,6 +54,47 @@ final class StationRequestRepository extends AbstractStationBasedRepository
             DQL
         )->setParameter('station', $station)
             ->execute();
+    }
+
+    /**
+     * Cached for a minute to prevent expensive computations since it is used on public pages.
+     *
+     * @return int[]
+     */
+    public function getRequestablePlaylistIds(Station $station): array
+    {
+        $cacheItem = $this->psr6Cache->getItem('station_' . $station->id . '_requestable_playlists');
+
+        if (!$cacheItem->isHit()) {
+            // Same instant for all playlists
+            $now = Time::nowUtc();
+
+            $cacheItem->set(
+                $station->playlists
+                    ->filter(
+                        fn(StationPlaylist $playlist): bool => $this->scheduler->isPlaylistRequestableNow(
+                            $playlist,
+                            $now
+                        )
+                    )
+                    ->map(static fn(StationPlaylist $playlist): int => $playlist->id)
+                    ->getValues()
+            )->expiresAfter(self::REQUESTABLE_PLAYLISTS_CACHE_SECONDS);
+
+            $this->psr6Cache->save($cacheItem);
+        }
+
+        return $cacheItem->get();
+    }
+
+    public function isTrackRequestableNow(StationMedia $media, Station $station): bool
+    {
+        return array_intersect(
+            $media->playlists
+                ->map(static fn(StationPlaylistMedia $playlistItem): int => $playlistItem->playlist->id)
+                ->getValues(),
+            $this->getRequestablePlaylistIds($station)
+        ) !== [];
     }
 
     /**

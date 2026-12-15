@@ -114,6 +114,13 @@ final class SubmitAction implements SingleActionInterface
             );
         }
 
+        if (!$this->requestRepo->isTrackRequestableNow($mediaItem, $station)) {
+            throw CannotCompleteActionException::submitRequest(
+                $request,
+                __('This track can\'t be requested right now.')
+            );
+        }
+
         // Check if the song is already enqueued as a request.
         if ($this->requestRepo->isTrackPending($mediaItem, $station)) {
             throw CannotCompleteActionException::submitRequest(

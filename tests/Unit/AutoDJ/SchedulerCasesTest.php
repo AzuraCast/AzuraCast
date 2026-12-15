@@ -29,6 +29,7 @@ final class SchedulerCasesTest extends Unit
             static fn(array $row): bool => (
                 $row['case']->expectShouldPlay !== []
                 || $row['case']->expectSchedulePlay !== []
+                || $row['case']->expectRequestable !== []
             )
         );
     }
@@ -88,6 +89,20 @@ final class SchedulerCasesTest extends Unit
                     $actual,
                     <<<TEXT
                     {$context}shouldSchedulePlayNow('{$key}') at {$now->toIso8601String()}
+                    Scheduler log trace:
+                    {$harness->formatLogs()}
+                    TEXT
+                );
+            }
+
+            foreach ($case->expectRequestable as $ref => $expected) {
+                $harness->clearLogs();
+
+                self::assertSame(
+                    $expected,
+                    $harness->scheduler->isPlaylistRequestableNow($harness->entities->playlistForRef($ref), $now),
+                    <<<TEXT
+                    {$context}isPlaylistRequestableNow('{$ref}') at {$now->toIso8601String()}
                     Scheduler log trace:
                     {$harness->formatLogs()}
                     TEXT

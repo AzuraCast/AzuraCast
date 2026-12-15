@@ -10,7 +10,6 @@ use App\Entity\Repository\StationPlaylistRepository;
 use App\Entity\Repository\StationQueueRepository;
 use App\Entity\Repository\StationRequestRepository;
 use App\Entity\Station;
-use App\Entity\StationMedia;
 use App\Entity\StationPlaylist;
 use App\Entity\StationRequest;
 use App\Radio\AutoDJ\DuplicatePrevention;
@@ -134,11 +133,11 @@ final class InMemoryAutoDjHarnessFactory
             static fn(StationPlaylist $playlist): bool => $dataProxy->isQueueCompletelyFilled($playlist)
         );
 
-        $repo->allows('isMediaInPlaylist')->andReturnUsing(
+        $repo->allows('getMediaIdsInPlaylistAndNestedMembers')->andReturnUsing(
             static fn(
-                StationMedia $media,
+                array $mediaIds,
                 StationPlaylist $playlist
-            ): bool => $dataProxy->isMediaInPlaylist($media, $playlist)
+            ): array => $dataProxy->getMediaIdsInPlaylistAndNestedMembers($mediaIds, $playlist)
         );
 
         return $repo;

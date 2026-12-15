@@ -1255,48 +1255,38 @@ final class QueueBuilder implements EventSubscriberInterface
     }
 
     /**
-     * Walk down from a group through nested members to check allowed_requests.
+     * Get the members a group could play next, down through nested groups.
      *
-     * For non-random playlists we only need to check the next in the queue but
-     * for random order we have basically check if any in the hierarchy blocks the requests
-     * and treat it authoritatively since we cannot determine which would be next exactly.
-     *
-     * Returns true if any level blocks the request.
+     * @return ?StationPlaylistGroup[] Null if one of them blocks every request with allowed_requests "none"
      */
-    private function isRequestBlockedInHierarchy(
+    private function getNextRequestSlotsInHierarchy(
         StationPlaylist $group,
-        ?StationMedia $requestedMedia,
         DateTimeImmutable $expectedPlayTime
-    ): bool {
+    ): ?array {
+        $slots = [];
+
         foreach ($this->getPossibleNextGroupMembers($group, $expectedPlayTime) as $member) {
             if ($member->allowed_requests === PlaylistGroupAllowedRequests::None) {
                 $this->logger->debug(sprintf(
                     'Playlist group member "%s" blocks requests (allowed_requests=none).',
                     $member->playlist->name
                 ));
-                return true;
+                return null;
             }
 
-            if (
-                $member->allowed_requests === PlaylistGroupAllowedRequests::Playlist
-                && $requestedMedia !== null
-                && !$this->spmRepo->isMediaInPlaylist($requestedMedia, $member->playlist)
-            ) {
-                $this->logger->debug(sprintf(
-                    'Request blocked, media not in subtree of member "%s".',
-                    $member->playlist->name
-                ));
-                return true;
-            }
+            $slots[] = $member;
 
             if ($member->playlist->source === PlaylistSources::Playlists) {
-                if ($this->isRequestBlockedInHierarchy($member->playlist, $requestedMedia, $expectedPlayTime)) {
-                    return true;
+                $nestedSlots = $this->getNextRequestSlotsInHierarchy($member->playlist, $expectedPlayTime);
+                if ($nestedSlots === null) {
+                    return null;
                 }
+
+                $slots = [...$slots, ...$nestedSlots];
             }
         }
 
-        return false;
+        return $slots;
     }
 
     /**
@@ -1528,6 +1518,7 @@ final class QueueBuilder implements EventSubscriberInterface
         }
 
         $scheduledGroups = [];
+        $requestSlots = [];
         foreach ($station->playlists as $playlist) {
             if (
                 !$playlist->is_enabled
@@ -1542,23 +1533,38 @@ final class QueueBuilder implements EventSubscriberInterface
                 continue;
             }
 
+            $groupSlots = $this->getNextRequestSlotsInHierarchy($playlist, $expectedPlayTime);
+            if ($groupSlots === null) {
+                return;
+            }
+
             $scheduledGroups[] = $playlist;
+            $requestSlots = [...$requestSlots, ...$groupSlots];
+        }
+
+        $permittedMediaIds = array_map(
+            static fn(StationRequest $request): int => $request->track->id,
+            $playableRequests
+        );
+
+        // A "playlist" slot narrows the permitted requests down to its own tracks
+        foreach ($requestSlots as $slot) {
+            if ($slot->allowed_requests === PlaylistGroupAllowedRequests::Playlist) {
+                $permittedMediaIds = $this->spmRepo->getMediaIdsInPlaylistAndNestedMembers(
+                    $permittedMediaIds,
+                    $slot->playlist
+                );
+            }
         }
 
         // Use the oldest request the groups allow, blocked ones stay pending
         $request = array_find(
             $playableRequests,
-            fn(StationRequest $candidate): bool => !array_any(
-                $scheduledGroups,
-                fn(StationPlaylist $group): bool => $this->isRequestBlockedInHierarchy(
-                    $group,
-                    $candidate->track,
-                    $expectedPlayTime
-                )
-            )
+            static fn(StationRequest $candidate): bool => in_array($candidate->track->id, $permittedMediaIds, true)
         );
 
         if ($request === null) {
+            $this->logger->debug('Pending requests wait for a playlist group slot that allows them.');
             return;
         }
 

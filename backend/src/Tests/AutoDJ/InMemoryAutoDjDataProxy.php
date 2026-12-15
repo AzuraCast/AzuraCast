@@ -213,7 +213,20 @@ final class InMemoryAutoDjDataProxy
         return true;
     }
 
-    public function isMediaInPlaylist(StationMedia $media, StationPlaylist $playlist): bool
+    /**
+     * @param int[] $mediaIds
+     *
+     * @return int[]
+     */
+    public function getMediaIdsInPlaylistAndNestedMembers(array $mediaIds, StationPlaylist $playlist): array
+    {
+        return array_values(array_filter(
+            $mediaIds,
+            fn(int $mediaId): bool => $this->isMediaInPlaylist($this->entities->mediaById[$mediaId], $playlist)
+        ));
+    }
+
+    private function isMediaInPlaylist(StationMedia $media, StationPlaylist $playlist): bool
     {
         if (PlaylistSources::Songs === $playlist->source) {
             foreach ($playlist->media_items as $spm) {

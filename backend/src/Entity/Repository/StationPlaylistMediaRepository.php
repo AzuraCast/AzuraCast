@@ -440,29 +440,30 @@ final class StationPlaylistMediaRepository extends Repository
         ]);
     }
 
-    public function isMediaInPlaylist(StationMedia $media, StationPlaylist $playlist): bool
+    /**
+     * @param int[] $mediaIds
+     *
+     * @return int[]
+     */
+    public function getMediaIdsInPlaylistAndNestedMembers(array $mediaIds, StationPlaylist $playlist): array
     {
-        if ($playlist->source === PlaylistSources::Songs) {
-            return (int) $this->em->createQuery(
+        if ($mediaIds === []) {
+            return [];
+        }
+
+        return array_map(
+            'intval',
+            $this->em->createQuery(
                 <<<'DQL'
-                    SELECT COUNT(spm.id)
+                    SELECT DISTINCT IDENTITY(spm.media)
                     FROM App\Entity\StationPlaylistMedia spm
-                    WHERE spm.playlist = :playlist AND spm.media = :media
+                    WHERE IDENTITY(spm.playlist) IN (:playlistIds)
+                    AND IDENTITY(spm.media) IN (:mediaIds)
                 DQL
-            )->setParameter('playlist', $playlist)
-                ->setParameter('media', $media)
-                ->getSingleScalarResult() > 0;
-        }
-
-        if ($playlist->source === PlaylistSources::Playlists) {
-            foreach ($playlist->playlists as $membership) {
-                if ($this->isMediaInPlaylist($media, $membership->playlist)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+            )->setParameter('playlistIds', $this->playlistRepo->getPlaylistAndNestedMemberIds($playlist))
+                ->setParameter('mediaIds', $mediaIds)
+                ->getSingleColumnResult()
+        );
     }
 
     private function getCountPlaylistMediaBaseQuery(StationPlaylist $playlist): QueryBuilder

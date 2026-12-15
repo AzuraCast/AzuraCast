@@ -1,5 +1,5 @@
 {
-  "description": "While a Request Queue playlist can play, every playlist with include_in_requests offers its tracks, also outside of its own show, because a Request Queue playlist plays requests for any track. The standalone Request Show (20:00-21:00) and the Evening Show's Request Queue member (allowed_requests: any, 18:00-19:00) open the request list to Day, Late and Evening Music. The Day Show's Request Queue member sits in an allowed_requests: none slot and doesn't play requests, so during the Day Show only Day Music offers requests. Outside of these, each playlist only offers requests while its own show is scheduled.",
+  "description": "While a Request Queue playlist can play, every playlist with include_in_requests offers its tracks, also outside of its own show, because a Request Queue playlist plays requests for any track. The standalone Request Show (20:00-21:00) and the Evening Show's Request Queue member (allowed_requests: any, 18:00-19:00) open the request list to Day, Late and Evening Music. The Day Show's Request Queue member sits in an allowed_requests: none slot and doesn't play requests, so during the Day Show only Day Music offers requests. Outside of these, each playlist only offers requests while its own show is scheduled. Request Queue playlists never offer requests themselves, even with include_in_requests turned on like the Request Show.",
   "modes": [
     "in_memory",
     "integration"
@@ -19,7 +19,8 @@
       "expect_requestable": {
         "day_music": true,
         "late_music": true,
-        "evening_music": true
+        "evening_music": true,
+        "request_show": false
       },
       "expect_sequence": [
         {

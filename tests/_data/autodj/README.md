@@ -332,6 +332,7 @@ Unless noted, every item below behaves identically in-memory and in integration.
   - Playlist-served request picks skip any request whose track duplicates the recent history (including the in-progress block's picks); the skipped request stays pending and untouched
 - **Requestable rule**
   - A track is only requestable if it sits on at least one enabled playlist with `include_in_requests`
+    - Only songs playlists count, also when a group or `Requests`-source playlist has `include_in_requests` on
   - Such a playlist only offers its tracks for requests while it can play (`expect_requestable`)
     - A top-level playlist can play inside its schedule window, or always without a schedule
     - A group member can play on its own through a standalone schedule item, or through a chain of enabled groups inside their schedule windows

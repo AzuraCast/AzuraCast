@@ -255,7 +255,7 @@
         "is_jingle": false,
         "avoid_duplicates": false,
         "preserve_queue_on_restart": false,
-        "include_in_requests": false,
+        "include_in_requests": true,
         "include_in_on_demand": false,
         "play_per_songs": 0,
         "play_per_minutes": 0,

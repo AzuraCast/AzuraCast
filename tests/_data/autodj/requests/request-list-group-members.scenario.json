@@ -1,5 +1,5 @@
 {
-  "description": "The public request list only offers playlists that can play now. Unscheduled requestable playlists that only play as members of scheduled show groups are listed while one of their groups is inside its schedule window (also across midnight), a standalone scheduled playlist only inside its own window, and nothing while no show is scheduled. Holiday Music is a member of two shows: it is listed through its allowed_requests: playlist slot in the Morning Show and hidden during the Day Show, where its slot has allowed_requests: none. The none slot of a sibling jingle member doesn't hide the other members. Jingles don't have include_in_requests and are never listed.",
+  "description": "The public request list only offers playlists that can play now. Unscheduled requestable playlists that only play as members of scheduled show groups are listed while one of their groups is inside its schedule window (also across midnight), a standalone scheduled playlist only inside its own window, and nothing while no show is scheduled. Holiday Music is a member of two shows: it is listed through its allowed_requests: playlist slot in the Morning Show and hidden during the Day Show, where its slot has allowed_requests: none. The none slot of a sibling jingle member doesn't hide the other members. Jingles don't have include_in_requests and are never listed. Groups never offer requests themselves, even with include_in_requests turned on like the Day Show.",
   "modes": [
     "in_memory",
     "integration"
@@ -25,7 +25,8 @@
         "day_jingles": false,
         "morning_music": false,
         "late_music": false,
-        "afternoon_show": false
+        "afternoon_show": false,
+        "day_show": false
       }
     },
     {

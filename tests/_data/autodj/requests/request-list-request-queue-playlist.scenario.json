@@ -1,0 +1,62 @@
+{
+  "description": "While a Request Queue playlist can play, every playlist with include_in_requests offers its tracks, also outside of its own show, because a Request Queue playlist plays requests for any track. The standalone Request Show (20:00-21:00) and the Evening Show's Request Queue member (allowed_requests: any, 18:00-19:00) open the request list to Day, Late and Evening Music. The Day Show's Request Queue member sits in an allowed_requests: none slot and doesn't play requests, so during the Day Show only Day Music offers requests. Outside of these, each playlist only offers requests while its own show is scheduled.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "request-show-offers-every-playlist",
+      "now": "2026-12-07T20:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m3",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "day_music": true,
+        "late_music": true,
+        "evening_music": true
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "request_show",
+          "media_ref": "m3",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "request-queue-member-offers-every-playlist",
+      "now": "2026-12-07T18:30:00+00:00",
+      "expect_requestable": {
+        "day_music": true,
+        "late_music": true,
+        "evening_music": true
+      }
+    },
+    {
+      "name": "none-slot-request-queue-member-follows-schedules",
+      "now": "2026-12-07T10:00:00+00:00",
+      "expect_requestable": {
+        "day_music": true,
+        "late_music": false,
+        "evening_music": false
+      }
+    },
+    {
+      "name": "without-request-queue-playlist-follows-schedules",
+      "now": "2026-12-07T23:30:00+00:00",
+      "expect_requestable": {
+        "day_music": false,
+        "late_music": true,
+        "evening_music": false
+      }
+    }
+  ]
+}

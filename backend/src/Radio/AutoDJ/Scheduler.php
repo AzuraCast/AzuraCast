@@ -261,8 +261,35 @@ final class Scheduler
         StationPlaylist $playlist,
         DateTimeImmutable $now
     ): bool {
-        return $playlist->isRequestable()
-            && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+        if (!$playlist->isRequestable()) {
+            return false;
+        }
+
+        // Request Queue playlists play requests for any track
+        if ($this->canAnyRequestQueuePlaylistTakeRequestsNow($playlist->station, $now)) {
+            return true;
+        }
+
+        return $this->canPlaylistTakeRequestsNow($playlist, $now);
+    }
+
+    private function canAnyRequestQueuePlaylistTakeRequestsNow(
+        Station $station,
+        DateTimeImmutable $now
+    ): bool {
+        return array_any(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Requests
+                && $playlist->isPlayable()
+                && $this->canPlaylistTakeRequestsNow($playlist, $now)
+        );
+    }
+
+    private function canPlaylistTakeRequestsNow(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now
+    ): bool {
+        return $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
             && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
             && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
     }

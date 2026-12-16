@@ -376,6 +376,7 @@ final class Scheduler
         bool $scheduleOnly = false
     ): bool {
         foreach ($playlist->playlist_groups as $membership) {
+            // A merged block isn't due anymore after its first track, so interval rules don't count here
             if (!$this->canGroupPlayNow($membership->playlist_group, $now, scheduleOnly: true)) {
                 continue;
             }

@@ -263,8 +263,28 @@ final class Scheduler
         Station $station,
         DateTimeImmutable $now
     ): array {
+        $playableRequestQueuePlaylists = array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Requests
+                && $playlist->isPlayable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+                && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
+        );
+
         // Request Queue playlists play requests for any track, regardless of groups
-        $canRequestQueueTakeRequests = $this->canAnyRequestQueuePlaylistTakeRequestsNow($station, $now);
+        $canRequestQueueTakeRequests = array_any(
+            $playableRequestQueuePlaylists,
+            fn(StationPlaylist $playlist): bool => !$this->areRequestsBlockedByAncestors(
+                $playlist,
+                $now,
+                scheduleOnly: true
+            )
+        );
+
+        // If all of them are held back by "none" slots, no request can play
+        if (!$canRequestQueueTakeRequests && $playableRequestQueuePlaylists !== []) {
+            return [];
+        }
 
         return array_values(array_filter(
             $station->playlists->toArray(),
@@ -272,19 +292,6 @@ final class Scheduler
                 && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
                 && ($canRequestQueueTakeRequests || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now))
         ));
-    }
-
-    private function canAnyRequestQueuePlaylistTakeRequestsNow(
-        Station $station,
-        DateTimeImmutable $now
-    ): bool {
-        return array_any(
-            $station->playlists->toArray(),
-            fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Requests
-                && $playlist->isPlayable()
-                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
-                && $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now)
-        );
     }
 
     private function canPlaylistTakeRequestsThroughGroupsNow(

@@ -345,6 +345,8 @@ Unless noted, every item below behaves identically in-memory and in integration.
   - While a `Requests`-source playlist can play, groups don't restrict which playlists offer their tracks, since it plays requests for any track
     - A playlist's own schedule window still applies
     - A `Requests`-source playlist held back by an `allowed_requests: none` slot doesn't count
+  - While `Requests`-source playlists can play, but `allowed_requests: none` slots hold all of them back, no playlist offers its tracks
+    - They still pause the global queue and can't play requests themselves, so no request can play
   - Seeded `requests` don't go through this rule, so they can be for tracks whose playlists can't play at `now`
   - The integration importer only generates playlist-referenced media
     - So every `requests` media must live on such a playlist

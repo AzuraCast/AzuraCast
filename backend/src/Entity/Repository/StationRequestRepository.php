@@ -66,19 +66,11 @@ final class StationRequestRepository extends AbstractStationBasedRepository
         $cacheItem = $this->psr6Cache->getItem('station_' . $station->id . '_requestable_playlists');
 
         if (!$cacheItem->isHit()) {
-            // Same instant for all playlists
-            $now = Time::nowUtc();
-
             $cacheItem->set(
-                $station->playlists
-                    ->filter(
-                        fn(StationPlaylist $playlist): bool => $this->scheduler->isPlaylistRequestableNow(
-                            $playlist,
-                            $now
-                        )
-                    )
-                    ->map(static fn(StationPlaylist $playlist): int => $playlist->id)
-                    ->getValues()
+                array_map(
+                    static fn(StationPlaylist $playlist): int => $playlist->id,
+                    $this->scheduler->getRequestablePlaylists($station, Time::nowUtc())
+                )
             )->expiresAfter(self::REQUESTABLE_PLAYLISTS_CACHE_SECONDS);
 
             $this->psr6Cache->save($cacheItem);

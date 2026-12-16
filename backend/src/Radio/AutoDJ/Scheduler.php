@@ -256,21 +256,22 @@ final class Scheduler
 
     /**
      * Only checks schedule windows.
+     *
+     * @return StationPlaylist[]
      */
-    public function isPlaylistRequestableNow(
-        StationPlaylist $playlist,
+    public function getRequestablePlaylists(
+        Station $station,
         DateTimeImmutable $now
-    ): bool {
-        if (
-            !$playlist->isRequestable()
-            || !$this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
-        ) {
-            return false;
-        }
-
+    ): array {
         // Request Queue playlists play requests for any track, regardless of groups
-        return $this->canAnyRequestQueuePlaylistTakeRequestsNow($playlist->station, $now)
-            || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now);
+        $canRequestQueueTakeRequests = $this->canAnyRequestQueuePlaylistTakeRequestsNow($station, $now);
+
+        return array_values(array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->isRequestable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+                && ($canRequestQueueTakeRequests || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now))
+        ));
     }
 
     private function canAnyRequestQueuePlaylistTakeRequestsNow(

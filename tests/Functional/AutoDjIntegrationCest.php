@@ -74,7 +74,10 @@ final class AutoDjIntegrationCest extends CestAbstract
 
         $this->applyRuntime($summary, $case->runtime);
 
-        ['playlistsByRef' => $playlistsByRef] = $this->refreshEntitiesAfterImport($summary);
+        [
+            'station' => $station,
+            'playlistsByRef' => $playlistsByRef,
+        ] = $this->refreshEntitiesAfterImport($summary);
 
         $now = CarbonImmutable::parse($case->now);
         CarbonImmutable::setTestNow($now);
@@ -103,12 +106,19 @@ final class AutoDjIntegrationCest extends CestAbstract
                 );
             }
 
-            foreach ($case->expectRequestable as $ref => $expected) {
-                $I->assertSame(
-                    $expected,
-                    $scheduler->isPlaylistRequestableNow($playlistsByRef[$ref], $now),
-                    "isPlaylistRequestableNow('{$ref}')"
+            if ($case->expectRequestable !== []) {
+                $requestablePlaylistIds = array_map(
+                    static fn(StationPlaylist $playlist): int => $playlist->id,
+                    $scheduler->getRequestablePlaylists($station, $now)
                 );
+
+                foreach ($case->expectRequestable as $ref => $expected) {
+                    $I->assertSame(
+                        $expected,
+                        in_array($playlistsByRef[$ref]->id, $requestablePlaylistIds, true),
+                        "getRequestablePlaylists() contains '{$ref}'"
+                    );
+                }
             }
         } finally {
             CarbonImmutable::setTestNow();

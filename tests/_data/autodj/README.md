@@ -210,7 +210,7 @@ Each case carries one or more expectation blocks, run by different test classes:
   - Assert scheduler eligibility (`shouldPlaylistPlayNow` and `shouldSchedulePlayNow`),
     - Run by `SchedulerCasesTest`
 - `expect_requestable`
-  - Assert which playlists offer requests (`isPlaylistRequestableNow`)
+  - Assert which playlists offer requests (`getRequestablePlaylists`)
     - Run by `SchedulerCasesTest`
 - `expect_sequence`
   - Assert the tracks `QueueBuilder` selects to play

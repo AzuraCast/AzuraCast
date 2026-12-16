@@ -341,7 +341,8 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - A group slot with `allowed_requests: none` stops the playlists below it from offering requests while the group holding the slot can play
       - Groups between the slot and the playlist have to be able to play as well
     - Only schedule windows count: a `loop_once` or `single_track` playlist that already played in its window, or a group between its interval plays, still counts
-  - While a `Requests`-source playlist can play, every such playlist offers its tracks, since it plays requests for any track
+  - While a `Requests`-source playlist can play, groups don't restrict which playlists offer their tracks, since it plays requests for any track
+    - A playlist's own schedule window still applies
     - A `Requests`-source playlist held back by an `allowed_requests: none` slot doesn't count
   - Seeded `requests` don't go through this rule, so they can be for tracks whose playlists can't play at `now`
   - The integration importer only generates playlist-referenced media

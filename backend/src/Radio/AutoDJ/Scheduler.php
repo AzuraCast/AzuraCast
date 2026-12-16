@@ -261,16 +261,16 @@ final class Scheduler
         StationPlaylist $playlist,
         DateTimeImmutable $now
     ): bool {
-        if (!$playlist->isRequestable()) {
+        if (
+            !$playlist->isRequestable()
+            || !$this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+        ) {
             return false;
         }
 
-        // Request Queue playlists play requests for any track
-        if ($this->canAnyRequestQueuePlaylistTakeRequestsNow($playlist->station, $now)) {
-            return true;
-        }
-
-        return $this->canPlaylistTakeRequestsNow($playlist, $now);
+        // Request Queue playlists play requests for any track, regardless of groups
+        return $this->canAnyRequestQueuePlaylistTakeRequestsNow($playlist->station, $now)
+            || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now);
     }
 
     private function canAnyRequestQueuePlaylistTakeRequestsNow(
@@ -281,16 +281,16 @@ final class Scheduler
             $station->playlists->toArray(),
             fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Requests
                 && $playlist->isPlayable()
-                && $this->canPlaylistTakeRequestsNow($playlist, $now)
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+                && $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now)
         );
     }
 
-    private function canPlaylistTakeRequestsNow(
+    private function canPlaylistTakeRequestsThroughGroupsNow(
         StationPlaylist $playlist,
         DateTimeImmutable $now
     ): bool {
-        return $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
-            && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
+        return $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
             && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
     }
 

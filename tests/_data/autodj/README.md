@@ -349,7 +349,10 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - They still pause the global queue and can't play requests themselves, so no request can play
   - While a schedule item with `prevent_requests` blocks the global queue, no playlist offers its tracks
     - While a `Requests`-source playlist can play requests, the playlists keep offering their tracks, since such an item doesn't hold it back
-    - It doesn't apply with `station.requests_only_via_playlists`, which disables the global queue anyway
+  - With `station.requests_only_via_playlists`, groups never restrict which playlists offer their tracks
+    - Requests then only play through `Requests`-source playlists, which play them for any track at their next turn
+    - A playlist's own schedule window still applies
+    - `allowed_requests: none` slots and `prevent_requests` items don't stop playlists from offering their tracks either, a request waits for the next `Requests`-source playlist that can play it
   - Seeded `requests` don't go through this rule, so they can be for tracks whose playlists can't play at `now`
   - The integration importer only generates playlist-referenced media
     - So every `requests` media must live on such a playlist

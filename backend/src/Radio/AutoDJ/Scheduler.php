@@ -263,6 +263,17 @@ final class Scheduler
         Station $station,
         DateTimeImmutable $now
     ): array {
+        $requestablePlaylistsInSchedule = array_values(array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->isRequestable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+        ));
+
+        // If requests only play through Request Queue playlists, groups don't matter.
+        if ($station->requests_only_via_playlists) {
+            return $requestablePlaylistsInSchedule;
+        }
+
         $playableRequestQueuePlaylists = array_filter(
             $station->playlists->toArray(),
             fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Requests
@@ -286,20 +297,18 @@ final class Scheduler
             return [];
         }
 
-        // Stations that use the global queue can't play any request while a schedule item blocks it
+        // While a schedule item blocks the global queue, no request can play either
         if (
             !$canRequestQueueTakeRequests
-            && !$station->requests_only_via_playlists
             && $this->isGlobalRequestQueueBlockedBySchedule($station, $now, scheduleOnly: true)
         ) {
             return [];
         }
 
         return array_values(array_filter(
-            $station->playlists->toArray(),
-            fn(StationPlaylist $playlist): bool => $playlist->isRequestable()
-                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
-                && ($canRequestQueueTakeRequests || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now))
+            $requestablePlaylistsInSchedule,
+            fn(StationPlaylist $playlist): bool => $canRequestQueueTakeRequests
+                || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now)
         ));
     }
 

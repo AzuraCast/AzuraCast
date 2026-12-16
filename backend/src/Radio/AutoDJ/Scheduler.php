@@ -368,11 +368,14 @@ final class Scheduler
         bool $scheduleOnly = false
     ): bool {
         foreach ($playlist->playlist_groups as $membership) {
-            if (!$this->canGroupPlayNow($membership->playlist_group, $now, $scheduleOnly)) {
+            if (!$this->canGroupPlayNow($membership->playlist_group, $now, scheduleOnly: true)) {
                 continue;
             }
 
-            if ($membership->allowed_requests === PlaylistGroupAllowedRequests::None) {
+            if (
+                $membership->allowed_requests === PlaylistGroupAllowedRequests::None
+                && $this->canGroupPlayNow($membership->playlist_group, $now, $scheduleOnly)
+            ) {
                 $this->logger->debug(sprintf(
                     'Requests blocked for "%s", ancestor group membership has allowed_requests=none.',
                     $playlist->name

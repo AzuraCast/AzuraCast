@@ -315,7 +315,8 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - It can play on its own when it has a schedule that no parent covers, or through a scheduled root that can play
     - It can't play while its own schedule or interval rules make groups skip it, even if a parent plays
     - The rule doesn't apply while the group holding the slot, or any group above it, is disabled
-    - Groups between the slot and the `Requests`-source playlist have to be able to play as well
+    - Groups between the slot and the `Requests`-source playlist have to be enabled and inside their schedule windows as well, their interval rules don't matter
+      - So the slot also applies inside a merged block of an interval type after the block's first track
     - With several parents, one enabled chain up to a root that can play is enough to block
   - A scheduled group that can play also checks its members' `allowed_requests` before the global queue plays a request
     - Sequential and shuffle groups check the next member they would play, random groups check every enabled member that can play now
@@ -339,7 +340,7 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - A group member can play on its own through a standalone schedule item, or through a chain of enabled groups inside their schedule windows
       - If it has schedule items of its own, it also has to be inside one of them
     - A group slot with `allowed_requests: none` stops the playlists below it from offering requests while the group holding the slot can play
-      - Groups between the slot and the playlist have to be able to play as well
+      - Groups between the slot and the playlist have to be enabled and inside their schedule windows as well
     - Only schedule windows count: a `loop_once` or `single_track` playlist that already played in its window, or a group between its interval plays, still counts
   - While a `Requests`-source playlist can play, groups don't restrict which playlists offer their tracks, since it plays requests for any track
     - A playlist's own schedule window still applies

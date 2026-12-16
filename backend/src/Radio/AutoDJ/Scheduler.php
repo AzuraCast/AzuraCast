@@ -285,14 +285,10 @@ final class Scheduler
         // Request Queue playlists play requests for any track, regardless of groups
         $canRequestQueueTakeRequests = array_any(
             $playableRequestQueuePlaylists,
-            fn(StationPlaylist $playlist): bool => !$this->areRequestsBlockedByAncestors(
-                $playlist,
-                $now,
-                scheduleOnly: true
-            )
+            fn(StationPlaylist $playlist): bool => $this->canRequestQueuePlaylistTakeRequestsNow($playlist, $now)
         );
 
-        // If all of them are held back by "none" slots, no request can play
+        // If "none" slots or scheduled playlists hold all of them back, no request can play
         if (!$canRequestQueueTakeRequests && $playableRequestQueuePlaylists !== []) {
             return [];
         }
@@ -318,6 +314,37 @@ final class Scheduler
     ): bool {
         return $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
             && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
+    }
+
+    private function canRequestQueuePlaylistTakeRequestsNow(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now
+    ): bool {
+        return !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true)
+            && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true, checkRotationPriority: true);
+    }
+
+    /**
+     * General rotation plays scheduled Standard playlists before unscheduled ones.
+     */
+    private function isHeldBackByStandaloneScheduledPlaylists(
+        StationPlaylist $topLevelPlaylist,
+        DateTimeImmutable $now
+    ): bool {
+        if (
+            $topLevelPlaylist->type !== PlaylistTypes::Standard
+            || $topLevelPlaylist->schedule_items->count() > 0
+        ) {
+            return false;
+        }
+
+        return array_any(
+            $topLevelPlaylist->station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->type === PlaylistTypes::Standard
+                && $playlist->schedule_items->count() > 0
+                && $playlist->isPlayable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true, standalone: true)
+        );
     }
 
     /**
@@ -380,16 +407,18 @@ final class Scheduler
      * so requests wait for the group's next play instead of going through the global queue.
      *
      * @param bool $scheduleOnly Only check schedule windows
+     * @param bool $checkRotationPriority Also check that no scheduled playlist takes priority over the top-level one
      * @param int[] $visitedIds
      */
     public function isPlaylistReachableInHierarchy(
         StationPlaylist $playlist,
         DateTimeImmutable $now,
         bool $scheduleOnly = false,
+        bool $checkRotationPriority = false,
         array $visitedIds = []
     ): bool {
         if ($playlist->playlist_groups->count() === 0) {
-            return true;
+            return !$checkRotationPriority || !$this->isHeldBackByStandaloneScheduledPlaylists($playlist, $now);
         }
 
         // Members play on their own through standalone schedule items while no ancestor group's schedule covers them
@@ -417,7 +446,15 @@ final class Scheduler
                 continue;
             }
 
-            if ($this->isPlaylistReachableInHierarchy($group, $now, $scheduleOnly, $visitedIds)) {
+            if (
+                $this->isPlaylistReachableInHierarchy(
+                    $group,
+                    $now,
+                    $scheduleOnly,
+                    $checkRotationPriority,
+                    $visitedIds
+                )
+            ) {
                 return true;
             }
         }

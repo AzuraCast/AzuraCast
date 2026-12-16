@@ -311,6 +311,8 @@ Unless noted, every item below behaves identically in-memory and in integration.
         - A member of a group between its interval plays (once per X songs / minutes / hour) still controls the request queue
           - Requests then wait for the group's next play, so the group paces them
           - `Requests`-source playlists are always Standard type, so a parent group is the only place an interval can apply to them
+        - A `Requests`-source playlist in the unscheduled rotation still controls the request queue while a scheduled playlist plays
+          - The general rotation plays scheduled Standard playlists before unscheduled ones, so requests wait until no scheduled playlist plays
   - A group slot with `allowed_requests: none` stops a `Requests`-source playlist below it from serving requests while the group holding the slot can play
     - It can play on its own when it has a schedule that no parent covers, or through a scheduled root that can play
     - It can't play while its own schedule or interval rules make groups skip it, even if a parent plays
@@ -345,7 +347,11 @@ Unless noted, every item below behaves identically in-memory and in integration.
   - While a `Requests`-source playlist can play, groups don't restrict which playlists offer their tracks, since it plays requests for any track
     - A playlist's own schedule window still applies
     - A `Requests`-source playlist held back by an `allowed_requests: none` slot doesn't count
-  - While `Requests`-source playlists can play, but `allowed_requests: none` slots hold all of them back, no playlist offers its tracks
+    - A `Requests`-source playlist in the unscheduled rotation doesn't count while a scheduled Standard playlist plays on its own
+      - It's in the unscheduled rotation when it has no schedule and is top-level, or only plays through unscheduled Standard top-level groups
+      - Interval types play before scheduled Standard playlists, so a member of an interval group still counts
+      - Only schedule windows count: a scheduled `loop_once` or `single_track` playlist that already played in its window still holds it back
+  - While `Requests`-source playlists can play, but `allowed_requests: none` slots or scheduled playlists hold all of them back, no playlist offers its tracks
     - They still pause the global queue and can't play requests themselves, so no request can play
   - While a schedule item with `prevent_requests` blocks the global queue, no playlist offers its tracks
     - While a `Requests`-source playlist can play requests, the playlists keep offering their tracks, since such an item doesn't hold it back

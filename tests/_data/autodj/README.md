@@ -347,6 +347,9 @@ Unless noted, every item below behaves identically in-memory and in integration.
     - A `Requests`-source playlist held back by an `allowed_requests: none` slot doesn't count
   - While `Requests`-source playlists can play, but `allowed_requests: none` slots hold all of them back, no playlist offers its tracks
     - They still pause the global queue and can't play requests themselves, so no request can play
+  - While a schedule item with `prevent_requests` blocks the global queue, no playlist offers its tracks
+    - While a `Requests`-source playlist can play requests, the playlists keep offering their tracks, since such an item doesn't hold it back
+    - It doesn't apply with `station.requests_only_via_playlists`, which disables the global queue anyway
   - Seeded `requests` don't go through this rule, so they can be for tracks whose playlists can't play at `now`
   - The integration importer only generates playlist-referenced media
     - So every `requests` media must live on such a playlist

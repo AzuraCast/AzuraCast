@@ -286,6 +286,15 @@ final class Scheduler
             return [];
         }
 
+        // Stations that use the global queue can't play any request while a schedule item blocks it
+        if (
+            !$canRequestQueueTakeRequests
+            && !$station->requests_only_via_playlists
+            && $this->isGlobalRequestQueueBlockedBySchedule($station, $now, scheduleOnly: true)
+        ) {
+            return [];
+        }
+
         return array_values(array_filter(
             $station->playlists->toArray(),
             fn(StationPlaylist $playlist): bool => $playlist->isRequestable()
@@ -300,6 +309,54 @@ final class Scheduler
     ): bool {
         return $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
             && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
+    }
+
+    /**
+     * @param bool $scheduleOnly Only check schedule windows
+     */
+    public function isGlobalRequestQueueBlockedBySchedule(
+        Station $station,
+        DateTimeImmutable $now,
+        bool $scheduleOnly = false
+    ): bool {
+        foreach ($station->playlists as $playlist) {
+            if (!$playlist->is_enabled) {
+                continue;
+            }
+
+            foreach ($playlist->schedule_items as $scheduleItem) {
+                if (!$scheduleItem->prevent_requests) {
+                    continue;
+                }
+
+                if (
+                    !$this->shouldSchedulePlayNow(
+                        $scheduleItem,
+                        $station->getTimezoneObject(),
+                        $now,
+                        excludeSpecialRules: true
+                    )
+                ) {
+                    continue;
+                }
+
+                if (
+                    $scheduleItem->play_only_via_groups
+                    && !$this->isPlaylistReachableInHierarchy($playlist, $now, $scheduleOnly)
+                ) {
+                    continue;
+                }
+
+                $this->logger->debug(sprintf(
+                    'Schedule item on playlist "%s" is blocking the global request queue.',
+                    $playlist->name
+                ));
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -1449,41 +1449,8 @@ final class QueueBuilder implements EventSubscriberInterface
             return;
         }
 
-        foreach ($station->playlists as $playlist) {
-            /** @var StationPlaylist $playlist */
-            if (!$playlist->is_enabled) {
-                continue;
-            }
-
-            foreach ($playlist->schedule_items as $scheduleItem) {
-                if (!$scheduleItem->prevent_requests) {
-                    continue;
-                }
-
-                if (
-                    !$this->scheduler->shouldSchedulePlayNow(
-                        $scheduleItem,
-                        $station->getTimezoneObject(),
-                        $expectedPlayTime,
-                        excludeSpecialRules: true
-                    )
-                ) {
-                    continue;
-                }
-
-                if (
-                    $scheduleItem->play_only_via_groups
-                    && !$this->scheduler->isPlaylistReachableInHierarchy($playlist, $expectedPlayTime)
-                ) {
-                    continue;
-                }
-
-                $this->logger->debug(sprintf(
-                    'Schedule item on playlist "%s" is blocking the global request queue.',
-                    $playlist->name
-                ));
-                return;
-            }
+        if ($this->scheduler->isGlobalRequestQueueBlockedBySchedule($station, $expectedPlayTime)) {
+            return;
         }
 
         foreach ($station->playlists as $playlist) {

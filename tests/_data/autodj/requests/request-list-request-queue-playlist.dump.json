@@ -432,7 +432,7 @@
           "start_date": null,
           "end_date": null,
           "loop_once": false,
-          "prevent_requests": false,
+          "prevent_requests": true,
           "reset_queue_at_start": false,
           "reset_queue_recursive": false,
           "play_only_via_groups": false

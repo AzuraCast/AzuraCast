@@ -22,6 +22,7 @@ use App\Entity\StationPlaylist;
 use App\Entity\StationPlaylistGroup;
 use App\Entity\StationPlaylistMedia;
 use App\Entity\StationQueue;
+use App\Entity\StationRequest;
 use App\Event\Radio\BuildQueue;
 use App\Radio\PlaylistParser;
 use App\Utilities\UserUrlFilter;
@@ -1019,7 +1020,7 @@ final class QueueBuilder implements EventSubscriberInterface
         RecentSongHistory $recentSongHistory,
         ?array $playlistChainSnapshot = null
     ): ?StationQueue {
-        if ($this->areRequestsBlockedByAncestors($playlist, $context->expectedPlayTime)) {
+        if ($this->scheduler->areRequestsBlockedByAncestors($playlist, $context->expectedPlayTime)) {
             return null;
         }
 
@@ -1254,48 +1255,38 @@ final class QueueBuilder implements EventSubscriberInterface
     }
 
     /**
-     * Walk down from a group through nested members to check allowed_requests.
+     * Get the members a group could play next, down through nested groups.
      *
-     * For non-random playlists we only need to check the next in the queue but
-     * for random order we have basically check if any in the hierarchy blocks the requests
-     * and treat it authoritatively since we cannot determine which would be next exactly.
-     *
-     * Returns true if any level blocks the request.
+     * @return ?StationPlaylistGroup[] Null if one of them blocks every request with allowed_requests "none"
      */
-    private function isRequestBlockedInHierarchy(
+    private function getNextRequestSlotsInHierarchy(
         StationPlaylist $group,
-        ?StationMedia $requestedMedia,
         DateTimeImmutable $expectedPlayTime
-    ): bool {
+    ): ?array {
+        $slots = [];
+
         foreach ($this->getPossibleNextGroupMembers($group, $expectedPlayTime) as $member) {
             if ($member->allowed_requests === PlaylistGroupAllowedRequests::None) {
                 $this->logger->debug(sprintf(
                     'Playlist group member "%s" blocks requests (allowed_requests=none).',
                     $member->playlist->name
                 ));
-                return true;
+                return null;
             }
 
-            if (
-                $member->allowed_requests === PlaylistGroupAllowedRequests::Playlist
-                && $requestedMedia !== null
-                && !$this->spmRepo->isMediaInPlaylist($requestedMedia, $member->playlist)
-            ) {
-                $this->logger->debug(sprintf(
-                    'Request blocked, media not in subtree of member "%s".',
-                    $member->playlist->name
-                ));
-                return true;
-            }
+            $slots[] = $member;
 
             if ($member->playlist->source === PlaylistSources::Playlists) {
-                if ($this->isRequestBlockedInHierarchy($member->playlist, $requestedMedia, $expectedPlayTime)) {
-                    return true;
+                $nestedSlots = $this->getNextRequestSlotsInHierarchy($member->playlist, $expectedPlayTime);
+                if ($nestedSlots === null) {
+                    return null;
                 }
+
+                $slots = [...$slots, ...$nestedSlots];
             }
         }
 
-        return false;
+        return $slots;
     }
 
     /**
@@ -1442,128 +1433,6 @@ final class QueueBuilder implements EventSubscriberInterface
         )->getValues();
     }
 
-    /**
-     * Walk up from a playlist through its group memberships, to check allowed_requests.
-     *
-     * A none slot only blocks while its group is enabled and can play now:
-     * - on its own, through a standalone schedule item while no parent's schedule covers it
-     * - through enabled groups up to a scheduled root that is active
-     *
-     * Unscheduled roots don't count, so an unscheduled playlist can't block the whole station.
-     */
-    private function areRequestsBlockedByAncestors(
-        StationPlaylist $playlist,
-        DateTimeImmutable $expectedPlayTime
-    ): bool {
-        foreach ($playlist->playlist_groups as $membership) {
-            if (
-                $membership->allowed_requests === PlaylistGroupAllowedRequests::None
-                && $this->canGroupPlayNow($membership->playlist_group, $expectedPlayTime)
-            ) {
-                $this->logger->debug(sprintf(
-                    'Requests blocked for "%s", ancestor group membership has allowed_requests=none.',
-                    $playlist->name
-                ));
-                return true;
-            }
-
-            if ($this->areRequestsBlockedByAncestors($membership->playlist_group, $expectedPlayTime)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Walk up from a group and return whether it can play now, on its own or through a chain of
-     * enabled parents up to a scheduled root.
-     *
-     * @param int[] $visitedIds
-     */
-    private function canGroupPlayNow(
-        StationPlaylist $group,
-        DateTimeImmutable $expectedPlayTime,
-        array $visitedIds = []
-    ): bool {
-        if (!$group->is_enabled || in_array($group->id, $visitedIds, true)) {
-            return false;
-        }
-
-        // Parents skip a group that can't play now, so it doesn't play through them either
-        if (!$this->scheduler->shouldPlaylistPlayNow($group, $expectedPlayTime)) {
-            return false;
-        }
-
-        // A scheduled root that passed the check above is inside its schedule window
-        if ($group->playlist_groups->count() === 0) {
-            return $group->schedule_items->count() > 0;
-        }
-
-        // Groups play on their own through standalone schedule items while no parent's schedule covers them
-        if ($this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime, standalone: true)) {
-            return true;
-        }
-
-        $visitedIds[] = $group->id;
-
-        foreach ($group->playlist_groups as $parentMembership) {
-            if ($this->canGroupPlayNow($parentMembership->playlist_group, $expectedPlayTime, $visitedIds)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Walk up from a playlist through its group memberships to check it can actually play now.
-     *
-     * It's reachable if one of these is true:
-     * - is a top-level playlist
-     * - plays on its own through a standalone schedule item
-     * - is a member of a playable group inside its schedule window that is reachable itself
-     *
-     * A group between its interval plays (once per X songs / minutes / hour) still counts,
-     * so requests wait for the group's next play instead of going through the global queue.
-     *
-     * @param int[] $visitedIds
-     */
-    private function isPlaylistReachableInHierarchy(
-        StationPlaylist $playlist,
-        DateTimeImmutable $expectedPlayTime,
-        array $visitedIds = []
-    ): bool {
-        if ($playlist->playlist_groups->count() === 0) {
-            return true;
-        }
-
-        // Members play on their own through standalone schedule items while no ancestor group's schedule covers them
-        if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $expectedPlayTime, standalone: true)) {
-            return true;
-        }
-
-        $visitedIds[] = $playlist->id;
-
-        foreach ($playlist->playlist_groups as $membership) {
-            $group = $membership->playlist_group;
-
-            if (
-                in_array($group->id, $visitedIds, true)
-                || !$group->isPlayable()
-                || !$this->scheduler->isPlaylistScheduledToPlayNow($group, $expectedPlayTime)
-            ) {
-                continue;
-            }
-
-            if ($this->isPlaylistReachableInHierarchy($group, $expectedPlayTime, $visitedIds)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public function getNextSongFromRequests(BuildQueue $event): void
     {
         $context = $event->getContext();
@@ -1580,41 +1449,8 @@ final class QueueBuilder implements EventSubscriberInterface
             return;
         }
 
-        foreach ($station->playlists as $playlist) {
-            /** @var StationPlaylist $playlist */
-            if (!$playlist->is_enabled) {
-                continue;
-            }
-
-            foreach ($playlist->schedule_items as $scheduleItem) {
-                if (!$scheduleItem->prevent_requests) {
-                    continue;
-                }
-
-                if (
-                    !$this->scheduler->shouldSchedulePlayNow(
-                        $scheduleItem,
-                        $station->getTimezoneObject(),
-                        $expectedPlayTime,
-                        excludeSpecialRules: true
-                    )
-                ) {
-                    continue;
-                }
-
-                if (
-                    $scheduleItem->play_only_via_groups
-                    && !$this->isPlaylistReachableInHierarchy($playlist, $expectedPlayTime)
-                ) {
-                    continue;
-                }
-
-                $this->logger->debug(sprintf(
-                    'Schedule item on playlist "%s" is blocking the global request queue.',
-                    $playlist->name
-                ));
-                return;
-            }
+        if ($this->scheduler->isGlobalRequestQueueBlockedBySchedule($station, $expectedPlayTime)) {
+            return;
         }
 
         foreach ($station->playlists as $playlist) {
@@ -1627,7 +1463,7 @@ final class QueueBuilder implements EventSubscriberInterface
             }
 
             if (PlaylistSources::Requests === $playlist->source) {
-                if (!$this->isPlaylistReachableInHierarchy($playlist, $expectedPlayTime)) {
+                if (!$this->scheduler->isPlaylistReachableInHierarchy($playlist, $expectedPlayTime)) {
                     $this->logger->debug(sprintf(
                         'Playlist "%s" cannot play through its playlist groups now; not controlling request queue.',
                         $playlist->name
@@ -1643,12 +1479,13 @@ final class QueueBuilder implements EventSubscriberInterface
             }
         }
 
-        $request = $this->requestRepo->getNextPlayableRequest($station, $expectedPlayTime);
-        if (null === $request) {
+        $playableRequests = $this->requestRepo->getPlayableRequests($station, $expectedPlayTime);
+        if ($playableRequests === []) {
             return;
         }
 
-        $requestPermittingGroups = [];
+        $scheduledGroups = [];
+        $requestSlots = [];
         foreach ($station->playlists as $playlist) {
             if (
                 !$playlist->is_enabled
@@ -1663,15 +1500,43 @@ final class QueueBuilder implements EventSubscriberInterface
                 continue;
             }
 
-            if ($this->isRequestBlockedInHierarchy($playlist, $request->track, $expectedPlayTime)) {
+            $groupSlots = $this->getNextRequestSlotsInHierarchy($playlist, $expectedPlayTime);
+            if ($groupSlots === null) {
                 return;
             }
 
-            $requestPermittingGroups[] = $playlist;
+            $scheduledGroups[] = $playlist;
+            $requestSlots = [...$requestSlots, ...$groupSlots];
+        }
+
+        $permittedMediaIds = array_map(
+            static fn(StationRequest $request): int => $request->track->id,
+            $playableRequests
+        );
+
+        // A "playlist" slot narrows the permitted requests down to its own tracks
+        foreach ($requestSlots as $slot) {
+            if ($slot->allowed_requests === PlaylistGroupAllowedRequests::Playlist) {
+                $permittedMediaIds = $this->spmRepo->getMediaIdsInPlaylistAndNestedMembers(
+                    $permittedMediaIds,
+                    $slot->playlist
+                );
+            }
+        }
+
+        // Use the oldest request the groups allow, blocked ones stay pending
+        $request = array_find(
+            $playableRequests,
+            static fn(StationRequest $candidate): bool => in_array($candidate->track->id, $permittedMediaIds, true)
+        );
+
+        if ($request === null) {
+            $this->logger->debug('Pending requests wait for a playlist group slot that allows them.');
+            return;
         }
 
         // Consume only after every group permitted the request
-        foreach ($requestPermittingGroups as $playlistGroup) {
+        foreach ($scheduledGroups as $playlistGroup) {
             // Interval types stay due, so their slot plays right after the request
             if (PlaylistTypes::Standard === $playlistGroup->type) {
                 $this->consumeRequestSlotInHierarchy($playlistGroup, $expectedPlayTime);

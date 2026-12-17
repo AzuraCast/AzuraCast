@@ -52,6 +52,7 @@ final class AutoDjIntegrationCest extends CestAbstract
             static fn(array $row): bool => (
                 $row['case']->expectShouldPlay !== []
                 || $row['case']->expectSchedulePlay !== []
+                || $row['case']->expectRequestable !== []
             )
         );
     }
@@ -73,7 +74,10 @@ final class AutoDjIntegrationCest extends CestAbstract
 
         $this->applyRuntime($summary, $case->runtime);
 
-        ['playlistsByRef' => $playlistsByRef] = $this->refreshEntitiesAfterImport($summary);
+        [
+            'station' => $station,
+            'playlistsByRef' => $playlistsByRef,
+        ] = $this->refreshEntitiesAfterImport($summary);
 
         $now = CarbonImmutable::parse($case->now);
         CarbonImmutable::setTestNow($now);
@@ -100,6 +104,21 @@ final class AutoDjIntegrationCest extends CestAbstract
                     $scheduler->shouldSchedulePlayNow($schedule, $playlist->station->getTimezoneObject(), $now),
                     "shouldSchedulePlayNow('{$key}')"
                 );
+            }
+
+            if ($case->expectRequestable !== []) {
+                $requestablePlaylistIds = array_map(
+                    static fn(StationPlaylist $playlist): int => $playlist->id,
+                    $scheduler->getRequestablePlaylists($station, $now)
+                );
+
+                foreach ($case->expectRequestable as $ref => $expected) {
+                    $I->assertSame(
+                        $expected,
+                        in_array($playlistsByRef[$ref]->id, $requestablePlaylistIds, true),
+                        "getRequestablePlaylists() contains '{$ref}'"
+                    );
+                }
             }
         } finally {
             CarbonImmutable::setTestNow();

@@ -112,6 +112,9 @@ For a quick reference example of the scenario format see the following .json str
       "expect_schedule_play": {
         "<playlistRef>#0": true
       },
+      "expect_requestable": {
+        "<playlistRef>": true
+      },
       "expect_sequence": [
         {
           "now": "2018-01-15T12:30:00+00:00",
@@ -164,6 +167,9 @@ For a quick reference example of the scenario format see the following .json str
   - keyed by playlist ref
 - `expect_schedule_play`
   - keyed by `<playlistRef>#<scheduleIndex>`
+- `expect_requestable`
+  - keyed by playlist ref
+  - whether the playlist offers its tracks for listener requests at `now` (the public request list and request submissions)
 - `expect_sequence`
   - one step per successive build
   - per step:
@@ -202,6 +208,9 @@ Each case carries one or more expectation blocks, run by different test classes:
 
 - `expect_should_play` / `expect_schedule_play`
   - Assert scheduler eligibility (`shouldPlaylistPlayNow` and `shouldSchedulePlayNow`),
+    - Run by `SchedulerCasesTest`
+- `expect_requestable`
+  - Assert which playlists offer requests (`getRequestablePlaylists`)
     - Run by `SchedulerCasesTest`
 - `expect_sequence`
   - Assert the tracks `QueueBuilder` selects to play
@@ -302,25 +311,67 @@ Unless noted, every item below behaves identically in-memory and in integration.
         - A member of a group between its interval plays (once per X songs / minutes / hour) still controls the request queue
           - Requests then wait for the group's next play, so the group paces them
           - `Requests`-source playlists are always Standard type, so a parent group is the only place an interval can apply to them
+        - A `Requests`-source playlist in the unscheduled rotation still controls the request queue while a scheduled playlist plays
+          - The general rotation plays scheduled Standard playlists before unscheduled ones, so requests wait until no scheduled playlist plays
   - A group slot with `allowed_requests: none` stops a `Requests`-source playlist below it from serving requests while the group holding the slot can play
     - It can play on its own when it has a schedule that no parent covers, or through a scheduled root that can play
     - It can't play while its own schedule or interval rules make groups skip it, even if a parent plays
     - The rule doesn't apply while the group holding the slot, or any group above it, is disabled
+    - Groups between the slot and the `Requests`-source playlist have to be enabled and inside their schedule windows as well, their interval rules don't matter
+      - So the slot also applies inside a merged block of an interval type after the block's first track
     - With several parents, one enabled chain up to a root that can play is enough to block
   - A scheduled group that can play also checks its members' `allowed_requests` before the global queue plays a request
     - Sequential and shuffle groups check the next member they would play, random groups check every enabled member that can play now
     - Members a group pass skips for their own schedule or interval rules don't count
+    - A member with `allowed_requests: playlist` only permits requests for its own tracks, or for the tracks of its members at any depth if it's a group
     - Once every queued member is skipped, the next member comes from a new cycle, unless the group loops once
       - A new shuffled cycle can start with any member, so all of them are checked
       - Merged groups start it in the same build too
     - A permitted request takes the place of that next member
       - Members a pass would skip before it are marked played as well, so they don't come back later in the cycle
+    - The global queue plays the oldest pending request that every such group permits
+      - A request a group doesn't permit stays pending without holding back the requests behind it
   - A `Requests`-source member inside a merged group serves multiple requests per block:
     - A `consecutive_plays: N` member serves up to N requests back to back
     - A `play_full_cycle` member drains all currently playable requests before advancing
   - Playlist-served request picks skip any request whose track duplicates the recent history (including the in-progress block's picks); the skipped request stays pending and untouched
 - **Requestable rule**
   - A track is only requestable if it sits on at least one enabled playlist with `include_in_requests`
+    - Only songs playlists count, also when a group or `Requests`-source playlist has `include_in_requests` on
+  - Such a playlist only offers its tracks for requests while it can play (`expect_requestable`)
+    - A top-level playlist can play inside its schedule window, or always without a schedule
+    - A group member can play on its own through a standalone schedule item, or through a chain of enabled groups inside their schedule windows
+      - If it has schedule items of its own, it also has to be inside one of them
+    - A group slot with `allowed_requests: none` stops the playlists below it from offering requests while the group holding the slot can play
+      - Groups between the slot and the playlist have to be enabled and inside their schedule windows as well
+    - While scheduled Standard groups play on their own, each of them also needs a slot that permits the playlist, since the global queue only plays a request in place of a group's next member
+      - A slot permits it with `allowed_requests: any`, or with `playlist` if it holds the playlist itself or a group the playlist is nested in
+      - A slot that holds a group only permits it if that group's own slots permit it as well
+      - Sequential and shuffle groups get to each of their slots, so one slot that permits it is enough
+      - Random groups check every slot at once, so all of them have to permit it
+      - Slots of members that are disabled, Advanced or outside their own schedule window don't count
+        - In random groups the slots of interval members don't count either, they only apply while the member is due
+        - A group without a slot that counts permits every playlist
+      - This also applies to top-level playlists and to playlists of other groups, so two such groups with one `playlist` slot each permit nothing
+      - Scheduled groups of an interval type don't count, they only apply their slots while they are due
+      - A merged sequential group counts all of its slots, although each of its blocks starts at the first one
+    - Only schedule windows count: a `loop_once` or `single_track` playlist that already played in its window, or a group between its interval plays, still counts
+  - While a `Requests`-source playlist can play, groups don't restrict which playlists offer their tracks, since it plays requests for any track
+    - A playlist's own schedule window still applies
+    - A `Requests`-source playlist held back by an `allowed_requests: none` slot doesn't count
+    - A `Requests`-source playlist in the unscheduled rotation doesn't count while a scheduled Standard playlist plays on its own
+      - It's in the unscheduled rotation when it has no schedule and is top-level, or only plays through unscheduled Standard top-level groups
+      - Interval types play before scheduled Standard playlists, so a member of an interval group still counts
+      - Only schedule windows count: a scheduled `loop_once` or `single_track` playlist that already played in its window still holds it back
+  - While `Requests`-source playlists can play, but `allowed_requests: none` slots or scheduled playlists hold all of them back, no playlist offers its tracks
+    - They still pause the global queue and can't play requests themselves, so no request can play
+  - While a schedule item with `prevent_requests` blocks the global queue, no playlist offers its tracks
+    - While a `Requests`-source playlist can play requests, the playlists keep offering their tracks, since such an item doesn't hold it back
+  - With `station.requests_only_via_playlists`, groups never restrict which playlists offer their tracks
+    - Requests then only play through `Requests`-source playlists, which play them for any track at their next turn
+    - A playlist's own schedule window still applies
+    - `allowed_requests: none` slots and `prevent_requests` items don't stop playlists from offering their tracks either, a request waits for the next `Requests`-source playlist that can play it
+  - Seeded `requests` don't go through this rule, so they can be for tracks whose playlists can't play at `now`
   - The integration importer only generates playlist-referenced media
     - So every `requests` media must live on such a playlist
     - Reuse one where it exists, otherwise add an Advanced (`type: custom`) requestable library playlist

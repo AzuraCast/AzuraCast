@@ -113,7 +113,7 @@
                     class="col-md-6"
                     :field="r$.prevent_requests"
                     :label="$gettext('Block Request Queue While Active')"
-                    :description="$gettext('While this scheduled window is active, listener requests will not be played via the automatic request queue.')"
+                    :description="$gettext('While this scheduled window is active, listener requests are not accepted or played, unless a Request Queue playlist can play them.')"
                 />
 
                 <form-group-checkbox

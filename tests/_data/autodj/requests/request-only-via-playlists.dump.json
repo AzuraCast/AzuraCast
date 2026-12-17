@@ -92,7 +92,17 @@
           "folder_ref": null
         }
       ],
-      "schedules": [],
+      "schedules": [
+        {
+          "start_time": 1100,
+          "end_time": 1300,
+          "days": [],
+          "start_date": null,
+          "end_date": null,
+          "loop_once": false,
+          "prevent_requests": true
+        }
+      ],
       "members": []
     }
   ]

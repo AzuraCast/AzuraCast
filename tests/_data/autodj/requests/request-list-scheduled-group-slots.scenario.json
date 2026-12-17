@@ -1,0 +1,374 @@
+{
+  "description": "While a scheduled group plays on its own, the global queue only plays a request that one of the group's slots permits, so only those playlists offer requests. Rotation (unscheduled) and the Request Library (Advanced) are top-level. Day Show (08:00-12:00): Day Music slot with allowed_requests: playlist, Day Jingles slot with none, and three any slots that never come up (Advanced, disabled, outside its own schedule). Only Day Music offers requests, and requests for the Request Library wait until the show ends. Noon Music (11:00-13:00) plays beside the Day Show for an hour and doesn't offer requests until the show ends. Rock Show and Pop Show (both 14:00-16:00) have one playlist slot each, so neither permits the other's tracks and nothing offers requests. The Hourly Block (16:00-17:00) is a once-per-x-minutes group with a none slot, which only holds requests back while it's due. Random Show (18:00-20:00, random order) checks every slot at once: Indie (any) and Folk (playlist) only permit Folk, the none slot of the once-per-x-minutes Show IDs only counts while they are due. Open Show (21:00-22:00): Open Music slot with playlist, and a once-per-x-minutes Open IDs slot with any that lets requests for every playlist through. Late Show (22:30-23:30): a playlist slot holding the random-order Late Block with Late Rock (any) and Late Pop (playlist), so only Late Pop is permitted.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "playlist-slot-show-offers-only-its-member",
+      "now": "2026-12-07T10:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m3",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T09:00:00+00:00"
+          },
+          {
+            "media_ref": "m1",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T09:10:00+00:00"
+          },
+          {
+            "media_ref": "m5",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T09:20:00+00:00"
+          }
+        ]
+      },
+      "expect_requestable": {
+        "day_music": true,
+        "day_archive": false,
+        "rotation": false,
+        "request_library": false,
+        "noon_music": false,
+        "rock": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m5",
+          "playlist_chain_refs": [],
+          "from_request": true
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "day_jingles",
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "day_music",
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "day_jingles",
+          "from_request": false
+        },
+        {
+          "now": "2026-12-07T12:30:00+00:00",
+          "mode": "exact",
+          "media_ref": "m3",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "scheduled-playlist-beside-show-offers-nothing",
+      "now": "2026-12-07T11:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m12",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "day_music": true,
+        "noon_music": false,
+        "rotation": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m4",
+            "m5",
+            "m6",
+            "m12"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m4",
+            "m5",
+            "m6",
+            "m12"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m4",
+            "m5",
+            "m6",
+            "m12"
+          ],
+          "from_request": false
+        },
+        {
+          "now": "2026-12-07T12:30:00+00:00",
+          "mode": "exact",
+          "media_ref": "m12",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "two-playlist-slot-shows-offer-nothing",
+      "now": "2026-12-07T15:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m7",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T14:00:00+00:00"
+          },
+          {
+            "media_ref": "m8",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T14:10:00+00:00"
+          }
+        ]
+      },
+      "expect_requestable": {
+        "rock": false,
+        "pop": false,
+        "rotation": false,
+        "request_library": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m7",
+            "m8"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m7",
+            "m8"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m7",
+            "m8"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m7",
+            "m8"
+          ],
+          "from_request": false
+        }
+      ]
+    },
+    {
+      "name": "interval-group-between-plays-offers-top-level-playlists",
+      "now": "2026-12-07T16:30:00+00:00",
+      "runtime": {
+        "playlists": {
+          "hourly_block": {
+            "played_at": "2026-12-07T16:20:00+00:00"
+          }
+        },
+        "requests": [
+          {
+            "media_ref": "m1",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "rotation": true,
+        "request_library": true,
+        "day_music": false,
+        "rock": false,
+        "noon_music": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m1",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "random-show-offers-only-what-every-slot-permits",
+      "now": "2026-12-07T19:00:00+00:00",
+      "runtime": {
+        "playlists": {
+          "show_ids": {
+            "played_at": "2026-12-07T18:50:00+00:00"
+          }
+        },
+        "requests": [
+          {
+            "media_ref": "m9",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T18:00:00+00:00"
+          },
+          {
+            "media_ref": "m10",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T18:10:00+00:00"
+          }
+        ]
+      },
+      "expect_requestable": {
+        "folk": true,
+        "indie": false,
+        "rotation": false,
+        "request_library": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m10",
+          "playlist_chain_refs": [],
+          "from_request": true
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m9",
+            "m10"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m9",
+            "m10"
+          ],
+          "from_request": false
+        },
+        {
+          "now": "2026-12-07T20:30:00+00:00",
+          "mode": "exact",
+          "media_ref": "m9",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "any-slot-of-interval-member-offers-top-level-playlists",
+      "now": "2026-12-07T21:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m3",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "open_music": true,
+        "rotation": true,
+        "request_library": true,
+        "day_music": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "open_music",
+          "media_ref": "m11",
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "media_ref": "m3",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "nested-group-slots-have-to-permit-as-well",
+      "now": "2026-12-07T23:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m15",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T22:30:00+00:00"
+          },
+          {
+            "media_ref": "m16",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T22:40:00+00:00"
+          }
+        ]
+      },
+      "expect_requestable": {
+        "late_pop": true,
+        "late_rock": false,
+        "rotation": false,
+        "request_library": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m16",
+          "playlist_chain_refs": [],
+          "from_request": true
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m15",
+            "m16"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "m15",
+            "m16"
+          ],
+          "from_request": false
+        },
+        {
+          "now": "2026-12-07T23:45:00+00:00",
+          "mode": "exact",
+          "media_ref": "m15",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "no-show-offers-top-level-playlists",
+      "now": "2026-12-07T17:30:00+00:00",
+      "expect_requestable": {
+        "rotation": true,
+        "request_library": true,
+        "day_music": false,
+        "rock": false,
+        "folk": false
+      }
+    }
+  ]
+}

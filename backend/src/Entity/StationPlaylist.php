@@ -321,7 +321,9 @@ final class StationPlaylist implements
      */
     public function isRequestable(): bool
     {
-        return ($this->is_enabled && $this->include_in_requests);
+        return $this->is_enabled
+            && $this->include_in_requests
+            && $this->source === PlaylistSources::Songs;
     }
 
     /**

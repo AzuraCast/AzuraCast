@@ -1,5 +1,5 @@
 {
-  "description": "A scheduled, active root group member with allowed_requests=playlist only permits requests for media within that member's subtree: a request for an in-subtree track is queued, while a request for an out-of-subtree track is blocked and the group plays its own track.",
+  "description": "A scheduled, active root group member with allowed_requests=playlist only permits requests for media within that member's subtree: a request for an in-subtree track is queued, while a request for an out-of-subtree track is blocked and the group plays its own track. A member that is a group permits requests for the tracks of its members at any depth: the Scheduled Outer Group (14:00-15:00) has a Nested Group in its allowed_requests=playlist slot, which holds B and a Deeply Nested Group with C. Requests for C and B play in order, while the older out-of-subtree request stays pending, and only B and C offer requests.",
   "modes": [
     "in_memory",
     "integration"
@@ -46,6 +46,57 @@
             "grp",
             "a"
           ]
+        }
+      ]
+    },
+    {
+      "name": "nested-group-subtree-request-allowed",
+      "now": "2018-01-15T14:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mOut",
+            "skip_delay": true,
+            "timestamp": "2018-01-15T14:00:00+00:00"
+          },
+          {
+            "media_ref": "mC",
+            "skip_delay": true,
+            "timestamp": "2018-01-15T14:10:00+00:00"
+          },
+          {
+            "media_ref": "mB",
+            "skip_delay": true,
+            "timestamp": "2018-01-15T14:20:00+00:00"
+          }
+        ]
+      },
+      "expect_requestable": {
+        "b": true,
+        "c": true,
+        "a": false,
+        "lib": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "mC",
+          "from_request": true,
+          "playlist_chain_refs": []
+        },
+        {
+          "mode": "exact",
+          "media_ref": "mB",
+          "from_request": true,
+          "playlist_chain_refs": []
+        },
+        {
+          "mode": "membership",
+          "media_any_of": [
+            "mB",
+            "mC"
+          ],
+          "from_request": false
         }
       ]
     }

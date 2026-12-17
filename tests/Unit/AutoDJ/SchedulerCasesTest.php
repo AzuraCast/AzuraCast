@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Unit\AutoDJ;
 
+use App\Entity\StationPlaylist;
 use App\Service\PlaylistConfiguration\Schema\PlaylistConfigurationSchema;
 use App\Tests\AutoDJ\DumpLoader;
 use App\Tests\AutoDJ\InMemoryAutoDjHarnessFactory;
@@ -29,6 +30,7 @@ final class SchedulerCasesTest extends Unit
             static fn(array $row): bool => (
                 $row['case']->expectShouldPlay !== []
                 || $row['case']->expectSchedulePlay !== []
+                || $row['case']->expectRequestable !== []
             )
         );
     }
@@ -92,6 +94,27 @@ final class SchedulerCasesTest extends Unit
                     {$harness->formatLogs()}
                     TEXT
                 );
+            }
+
+            if ($case->expectRequestable !== []) {
+                $harness->clearLogs();
+
+                $requestablePlaylistIds = array_map(
+                    static fn(StationPlaylist $playlist): int => $playlist->id,
+                    $harness->scheduler->getRequestablePlaylists($harness->entities->station, $now)
+                );
+
+                foreach ($case->expectRequestable as $ref => $expected) {
+                    self::assertSame(
+                        $expected,
+                        in_array($harness->entities->playlistForRef($ref)->id, $requestablePlaylistIds, true),
+                        <<<TEXT
+                        {$context}getRequestablePlaylists() contains '{$ref}' at {$now->toIso8601String()}
+                        Scheduler log trace:
+                        {$harness->formatLogs()}
+                        TEXT
+                    );
+                }
             }
         } finally {
             CarbonImmutable::setTestNow();

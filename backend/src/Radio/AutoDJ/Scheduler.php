@@ -7,6 +7,7 @@ namespace App\Radio\AutoDJ;
 use App\Container\EntityManagerAwareTrait;
 use App\Container\LoggerAwareTrait;
 use App\Entity\Enums\PlaylistGroupAllowedRequests;
+use App\Entity\Enums\PlaylistOrders;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Repository\StationPlaylistMediaRepository;
@@ -14,6 +15,7 @@ use App\Entity\Repository\StationPlaylistRepository;
 use App\Entity\Repository\StationQueueRepository;
 use App\Entity\Station;
 use App\Entity\StationPlaylist;
+use App\Entity\StationPlaylistGroup;
 use App\Entity\StationSchedule;
 use App\Entity\StationStreamer;
 use App\Utilities\DateRange;
@@ -283,28 +285,42 @@ final class Scheduler
         );
 
         // Request Queue playlists play requests for any track, regardless of groups
-        $canRequestQueueTakeRequests = array_any(
-            $playableRequestQueuePlaylists,
-            fn(StationPlaylist $playlist): bool => $this->canRequestQueuePlaylistTakeRequestsNow($playlist, $now)
-        );
+        if (
+            array_any(
+                $playableRequestQueuePlaylists,
+                fn(StationPlaylist $playlist): bool => $this->canRequestQueuePlaylistTakeRequestsNow($playlist, $now)
+            )
+        ) {
+            return $requestablePlaylistsInSchedule;
+        }
 
         // If "none" slots or scheduled playlists hold all of them back, no request can play
-        if (!$canRequestQueueTakeRequests && $playableRequestQueuePlaylists !== []) {
+        if ($playableRequestQueuePlaylists !== []) {
             return [];
         }
 
         // While a schedule item blocks the global queue, no request can play either
-        if (
-            !$canRequestQueueTakeRequests
-            && $this->isGlobalRequestQueueBlockedBySchedule($station, $now, scheduleOnly: true)
-        ) {
+        if ($this->isGlobalRequestQueueBlockedBySchedule($station, $now, scheduleOnly: true)) {
             return [];
         }
 
+        // Scheduled groups playing on their own only let the global queue play requests their slots permit
+        $standaloneScheduledGroups = array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Playlists
+                && $playlist->type === PlaylistTypes::Standard
+                && $playlist->is_enabled
+                && $playlist->schedule_items->count() > 0
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true, standalone: true)
+        );
+
         return array_values(array_filter(
             $requestablePlaylistsInSchedule,
-            fn(StationPlaylist $playlist): bool => $canRequestQueueTakeRequests
-                || $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now)
+            fn(StationPlaylist $playlist): bool => $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now)
+                && array_all(
+                    $standaloneScheduledGroups,
+                    fn(StationPlaylist $group): bool => $this->doesGroupPermitRequestsFor($group, $playlist, $now)
+                )
         ));
     }
 
@@ -314,6 +330,108 @@ final class Scheduler
     ): bool {
         return $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
             && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
+    }
+
+    /**
+     * @param int[] $visitedIds
+     */
+    private function doesGroupPermitRequestsFor(
+        StationPlaylist $group,
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        array $visitedIds = []
+    ): bool {
+        $visitedIds[] = $group->id;
+
+        $slots = [];
+        foreach ($group->playlists as $slot) {
+            $member = $slot->playlist;
+
+            if (!$member->is_enabled || in_array($member->id, $visitedIds, true)) {
+                continue;
+            }
+
+            if ($member->type === PlaylistTypes::Advanced) {
+                continue;
+            }
+
+            if (
+                $group->order === PlaylistOrders::Random
+                && $member->type !== PlaylistTypes::Standard
+            ) {
+                continue;
+            }
+
+            if (!$this->isPlaylistScheduledToPlayNow($member, $now, excludeSpecialRules: true)) {
+                continue;
+            }
+
+            $slots[] = $slot;
+        }
+
+        $doesSlotPermit = fn(StationPlaylistGroup $slot): bool => $this->doesSlotPermitRequestsFor(
+            $slot,
+            $playlist,
+            $now,
+            $visitedIds
+        );
+
+        // Random groups can play any member next, so every slot has to permit the playlist
+        // Sequential and shuffle groups play every member in turn, so one slot that permits it is enough
+        return $group->order === PlaylistOrders::Random
+            ? array_all($slots, $doesSlotPermit)
+            : $slots === [] || array_any($slots, $doesSlotPermit);
+    }
+
+    /**
+     * @param int[] $visitedIds
+     */
+    private function doesSlotPermitRequestsFor(
+        StationPlaylistGroup $slot,
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        array $visitedIds
+    ): bool {
+        $isPermitted = match ($slot->allowed_requests) {
+            PlaylistGroupAllowedRequests::Any => true,
+            PlaylistGroupAllowedRequests::Playlist => $this->isPlaylistOrNestedMemberOf($playlist, $slot->playlist),
+            PlaylistGroupAllowedRequests::None => false,
+        };
+
+        if (!$isPermitted || $slot->playlist->source !== PlaylistSources::Playlists) {
+            return $isPermitted;
+        }
+
+        // A nested group has to permit it through its own slots as well
+        return $this->doesGroupPermitRequestsFor($slot->playlist, $playlist, $now, $visitedIds);
+    }
+
+    /**
+     * @param int[] $visitedIds
+     */
+    private function isPlaylistOrNestedMemberOf(
+        StationPlaylist $playlist,
+        StationPlaylist $ancestor,
+        array $visitedIds = []
+    ): bool {
+        if ($playlist->id === $ancestor->id) {
+            return true;
+        }
+
+        if (in_array($playlist->id, $visitedIds, true)) {
+            return false;
+        }
+
+        $visitedIds[] = $playlist->id;
+
+        return array_any(
+            $playlist->playlist_groups->toArray(),
+            fn(StationPlaylistGroup $membership): bool => $this->isPlaylistOrNestedMemberOf(
+                $membership->playlist_group,
+                $ancestor,
+                $visitedIds
+            )
+        );
     }
 
     private function canRequestQueuePlaylistTakeRequestsNow(

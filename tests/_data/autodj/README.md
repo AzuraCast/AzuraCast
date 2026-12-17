@@ -343,6 +343,17 @@ Unless noted, every item below behaves identically in-memory and in integration.
       - If it has schedule items of its own, it also has to be inside one of them
     - A group slot with `allowed_requests: none` stops the playlists below it from offering requests while the group holding the slot can play
       - Groups between the slot and the playlist have to be enabled and inside their schedule windows as well
+    - While scheduled Standard groups play on their own, each of them also needs a slot that permits the playlist, since the global queue only plays a request in place of a group's next member
+      - A slot permits it with `allowed_requests: any`, or with `playlist` if it holds the playlist itself or a group the playlist is nested in
+      - A slot that holds a group only permits it if that group's own slots permit it as well
+      - Sequential and shuffle groups get to each of their slots, so one slot that permits it is enough
+      - Random groups check every slot at once, so all of them have to permit it
+      - Slots of members that are disabled, Advanced or outside their own schedule window don't count
+        - In random groups the slots of interval members don't count either, they only apply while the member is due
+        - A group without a slot that counts permits every playlist
+      - This also applies to top-level playlists and to playlists of other groups, so two such groups with one `playlist` slot each permit nothing
+      - Scheduled groups of an interval type don't count, they only apply their slots while they are due
+      - A merged sequential group counts all of its slots, although each of its blocks starts at the first one
     - Only schedule windows count: a `loop_once` or `single_track` playlist that already played in its window, or a group between its interval plays, still counts
   - While a `Requests`-source playlist can play, groups don't restrict which playlists offer their tracks, since it plays requests for any track
     - A playlist's own schedule window still applies

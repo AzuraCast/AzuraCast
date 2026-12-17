@@ -114,10 +114,10 @@
     },
     {
       "name": "own-schedule-still-applies",
-      "now": "2026-12-08T01:00:00+00:00",
+      "now": "2026-12-08T03:30:00+00:00",
       "expect_requestable": {
         "day_music": false,
-        "late_music": true,
+        "late_music": false,
         "evening_music": false,
         "night_music": true
       }

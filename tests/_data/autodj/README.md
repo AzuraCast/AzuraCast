@@ -323,6 +323,7 @@ Unless noted, every item below behaves identically in-memory and in integration.
   - A scheduled group that can play also checks its members' `allowed_requests` before the global queue plays a request
     - Sequential and shuffle groups check the next member they would play, random groups check every enabled member that can play now
     - Members a group pass skips for their own schedule or interval rules don't count
+    - A member with `allowed_requests: playlist` only permits requests for its own tracks, or for the tracks of its members at any depth if it's a group
     - Once every queued member is skipped, the next member comes from a new cycle, unless the group loops once
       - A new shuffled cycle can start with any member, so all of them are checked
       - Merged groups start it in the same build too

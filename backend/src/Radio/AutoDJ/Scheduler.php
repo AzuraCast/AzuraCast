@@ -439,7 +439,7 @@ final class Scheduler
         DateTimeImmutable $now
     ): bool {
         return !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true)
-            && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true, checkRotationPriority: true);
+            && $this->isReachableUpToTopLevel($playlist, $now, scheduleOnly: true, checkRotationPriority: true);
     }
 
     /**
@@ -525,14 +525,25 @@ final class Scheduler
      * so requests wait for the group's next play instead of going through the global queue.
      *
      * @param bool $scheduleOnly Only check schedule windows
-     * @param bool $checkRotationPriority Also check that no scheduled playlist takes priority over the top-level one
-     * @param int[] $visitedIds
      */
     public function isPlaylistReachableInHierarchy(
         StationPlaylist $playlist,
         DateTimeImmutable $now,
-        bool $scheduleOnly = false,
-        bool $checkRotationPriority = false,
+        bool $scheduleOnly = false
+    ): bool {
+        return $this->isReachableUpToTopLevel($playlist, $now, $scheduleOnly, checkRotationPriority: false);
+    }
+
+    /**
+     * @param bool $scheduleOnly Only check schedule windows
+     * @param bool $checkRotationPriority Also check that no scheduled playlist takes priority over the top-level one
+     * @param int[] $visitedIds
+     */
+    private function isReachableUpToTopLevel(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        bool $scheduleOnly,
+        bool $checkRotationPriority,
         array $visitedIds = []
     ): bool {
         if ($playlist->playlist_groups->count() === 0) {
@@ -564,15 +575,7 @@ final class Scheduler
                 continue;
             }
 
-            if (
-                $this->isPlaylistReachableInHierarchy(
-                    $group,
-                    $now,
-                    $scheduleOnly,
-                    $checkRotationPriority,
-                    $visitedIds
-                )
-            ) {
+            if ($this->isReachableUpToTopLevel($group, $now, $scheduleOnly, $checkRotationPriority, $visitedIds)) {
                 return true;
             }
         }

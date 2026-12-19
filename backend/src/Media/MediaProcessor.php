@@ -82,6 +82,8 @@ final class MediaProcessor
 
                 $this->mediaRepo->loadFromFile($record, $localPath, $fs);
 
+                $fs->upload($localPath, $path);
+
                 $record->mtime = time();
                 $this->em->persist($record);
                 $this->em->flush();
@@ -97,7 +99,11 @@ final class MediaProcessor
                     $path,
                     file_get_contents($localPath) ?: ''
                 );
+
+                $fs->upload($localPath, $path);
+
                 $this->unprocessableMediaRepo->clearForPath($storageLocation, $path);
+
                 return null;
             }
 
@@ -112,9 +118,13 @@ final class MediaProcessor
                 $e->getMessage()
             );
 
+            // Still store the file, so it can be listed as unprocessable
+            $fs->upload($localPath, $path);
+
             throw $e;
         } finally {
-            $fs->uploadAndDeleteOriginal($localPath, $path);
+            @unlink($localPath);
+
             $this->mediaListCache->clearCache($storageLocation);
         }
     }

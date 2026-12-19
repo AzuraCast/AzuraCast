@@ -38,6 +38,7 @@ use Symfony\Component\Messenger\MessageBus;
  *  updated: int,
  *  created: int,
  *  deleted: int,
+ *  skipped: int,
  *  cover_art: int,
  *  not_processable: int,
  * }
@@ -99,6 +100,7 @@ final class CheckMediaTask extends AbstractTask
             'updated' => 0,
             'created' => 0,
             'deleted' => 0,
+            'skipped' => 0,
             'cover_art' => 0,
             'not_processable' => 0,
         ];
@@ -194,7 +196,7 @@ final class CheckMediaTask extends AbstractTask
         $this->processCoverArt($storageLocation, $fs, $coverFiles);
 
         // Check queue for existing pending processing entries.
-        $this->processExistingMediaRows($storageLocation, $musicFiles, $stats);
+        $this->processExistingMediaRows($storageLocation, $fs, $musicFiles, $stats);
 
         $storageLocation = $this->em->refetch($storageLocation);
 
@@ -266,6 +268,7 @@ final class CheckMediaTask extends AbstractTask
      */
     private function processExistingMediaRows(
         StorageLocation $storageLocation,
+        ExtendedFilesystemInterface $fs,
         array &$musicFiles,
         array &$stats
     ): void {
@@ -317,6 +320,22 @@ final class CheckMediaTask extends AbstractTask
 
                 unset($musicFiles[$pathHash]);
             } else {
+                // The file may have been stored after the storage was listed.
+                try {
+                    if ($fs->fileExists($path)) {
+                        $stats['skipped']++;
+                        continue;
+                    }
+                } catch (FilesystemException $exception) {
+                    $this->logger->warning(
+                        sprintf('Could not check "%s" from "%s", keeping its media.', $path, $storageLocation),
+                        ['exception' => $exception]
+                    );
+
+                    $stats['skipped']++;
+                    continue;
+                }
+
                 $media = $this->em->find(StationMedia::class, $mediaRow['id']);
                 if ($media instanceof StationMedia) {
                     $this->mediaRepo->remove($media);

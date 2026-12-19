@@ -9,13 +9,13 @@ use App\Entity\Repository\StorageLocationRepository;
 use App\Entity\StationMedia;
 use App\Entity\StationPlaylist;
 use App\Entity\StationPlaylistMedia;
-use App\Entity\StorageLocationAdapter\StorageLocationAdapterInterface;
 use App\Flysystem\Adapter\ExtendedAdapterInterface;
-use App\Flysystem\RemoteFilesystem;
+use App\Media\MediaProcessor;
 use App\Sync\Task\CheckMediaTask;
-use DI\FactoryInterface;
 use FunctionalTester;
 use Generator;
+use League\Flysystem\Config;
+use League\Flysystem\UnableToCheckFileExistence;
 use Mockery;
 use RuntimeException;
 
@@ -174,21 +174,122 @@ final class CheckMediaTaskCest extends CestAbstract
         $failingAdapter = Mockery::mock(ExtendedAdapterInterface::class);
         $failingAdapter->allows('listContents')->andReturn(self::failingListing());
 
-        $storageLocationAdapter = Mockery::mock(StorageLocationAdapterInterface::class);
-        $storageLocationAdapter->allows('getFilesystem')->andReturn(new RemoteFilesystem($failingAdapter));
-
-        $storageLocationRepo = Mockery::mock(StorageLocationRepository::class);
-        $storageLocationRepo->allows('getAdapter')->andReturn($storageLocationAdapter);
-
-        $checkMediaTask = $this->di->get(FactoryInterface::class)->make(
-            CheckMediaTask::class,
-            ['storageLocationRepo' => $storageLocationRepo]
+        $I->assertNull(
+            $this->makeWithMediaStorageAdapter(CheckMediaTask::class, $failingAdapter)->importMusic(
+                $this->getTestStation()->media_storage_location
+            )
         );
-        $I->assertNull($checkMediaTask->importMusic($this->getTestStation()->media_storage_location));
 
         $this->em->clear();
 
         $I->assertNotNull($this->em->find(StationMedia::class, $mediaId));
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function keepMediaWhenCheckingItsFileFails(FunctionalTester $I): void
+    {
+        $I->wantTo('Keep the media of an unlisted file and finish the media sync when checking that file fails.');
+
+        $this->uploadTestSong('kept.mp3');
+        $uncheckedMedia = $this->uploadTestSong('unchecked.mp3');
+        $uncheckedMediaId = $uncheckedMedia->id;
+
+        $mediaStorageAdapter = $this->getMediaStorageAdapter();
+        $mediaStorageAdapter->delete($uncheckedMedia->path);
+
+        $adapter = Mockery::mock(ExtendedAdapterInterface::class);
+        $adapter->allows('listContents')->andReturnUsing(
+            fn(string $path, bool $deep) => $mediaStorageAdapter->listContents($path, $deep)
+        );
+        $adapter->allows('fileExists')->andThrow(UnableToCheckFileExistence::forLocation($uncheckedMedia->path));
+
+        $I->assertSame(
+            1,
+            $this->makeWithMediaStorageAdapter(CheckMediaTask::class, $adapter)->importMusic(
+                $this->getTestStation()->media_storage_location
+            )['skipped'] ?? null
+        );
+
+        $this->em->clear();
+
+        $I->assertNotNull($this->em->find(StationMedia::class, $uncheckedMediaId));
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function keepMediaUploadedWhileListingStorage(FunctionalTester $I): void
+    {
+        $I->wantTo('Keep the media of a file uploaded after the media sync listed the storage.');
+
+        $this->uploadTestSong('kept.mp3');
+
+        $storageLocation = $this->getTestStation()->media_storage_location;
+        $mediaStorageAdapter = $this->getMediaStorageAdapter();
+        $uploadedMediaId = null;
+
+        // The station media directory outlives the test station, so remove the upload earlier runs left behind.
+        $mediaStorageAdapter->delete('uploaded.mp3');
+
+        $adapter = Mockery::mock(ExtendedAdapterInterface::class);
+        $adapter->allows('listContents')->andReturnUsing(
+            function (string $path, bool $deep) use ($mediaStorageAdapter, $storageLocation, &$uploadedMediaId) {
+                yield from $mediaStorageAdapter->listContents($path, $deep);
+
+                // Upload once the storage is listed, before the sync checks the existing media.
+                $uploadedMediaId ??= $this->di->get(MediaProcessor::class)->processAndUpload(
+                    $storageLocation,
+                    'uploaded.mp3',
+                    $this->copyForUpload(self::TEST_SONG_PATH)
+                )?->id;
+            }
+        );
+        $adapter->allows('fileExists')->andReturnUsing(
+            fn(string $path) => $mediaStorageAdapter->fileExists($path)
+        );
+
+        $I->assertSame(
+            1,
+            $this->makeWithMediaStorageAdapter(CheckMediaTask::class, $adapter)->importMusic(
+                $storageLocation
+            )['skipped'] ?? null
+        );
+
+        $this->em->clear();
+
+        $I->assertNotNull($uploadedMediaId);
+        $I->assertNotNull($this->em->find(StationMedia::class, $uploadedMediaId));
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function storeUploadedFileBeforeSavingItsMedia(FunctionalTester $I): void
+    {
+        $I->wantTo('Store an uploaded file before saving its media, as the media sync removes media without a file.');
+
+        $mediaStorageAdapter = $this->getMediaStorageAdapter();
+        $savedWhileStoring = null;
+
+        $adapter = Mockery::mock(ExtendedAdapterInterface::class);
+        $adapter->allows('writeStream')->andReturnUsing(
+            function (string $path, $contents, Config $config) use ($mediaStorageAdapter, &$savedWhileStoring): void {
+                $savedWhileStoring = $this->countMediaWithPath($path);
+
+                $mediaStorageAdapter->writeStream($path, $contents, $config);
+            }
+        );
+
+        $this->makeWithMediaStorageAdapter(MediaProcessor::class, $adapter)->processAndUpload(
+            $this->getTestStation()->media_storage_location,
+            'uploaded.mp3',
+            $this->copyForUpload(self::TEST_SONG_PATH)
+        );
+
+        $I->assertSame(0, $savedWhileStoring);
+        $I->assertSame(1, $this->countMediaWithPath('uploaded.mp3'));
     }
 
     private function uploadTestSongToPlaylist(): StationMedia

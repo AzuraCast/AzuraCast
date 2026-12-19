@@ -79,10 +79,21 @@ abstract class StationFilesCestAbstract extends CestAbstract
         return json_decode($I->grabResponse(), true, flags: JSON_THROW_ON_ERROR);
     }
 
-    protected function upload(FunctionalTester $I, string $currentDirectory, ?string $searchPhrase = null): void
-    {
+    /**
+     * @param ?string $contents The uploaded file's contents, or null to upload the test song.
+     */
+    protected function upload(
+        FunctionalTester $I,
+        string $currentDirectory,
+        ?string $searchPhrase = null,
+        ?string $contents = null
+    ): void {
         $songPath = File::generateTempPath('test.mp3');
-        copy(self::TEST_SONG_PATH, $songPath);
+        if ($contents === null) {
+            copy(self::TEST_SONG_PATH, $songPath);
+        } else {
+            file_put_contents($songPath, $contents);
+        }
 
         $I->sendPost(
             '/api/station/' . $this->getTestStation()->id . '/files/upload',

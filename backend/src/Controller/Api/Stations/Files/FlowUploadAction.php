@@ -110,6 +110,11 @@ final class FlowUploadAction implements SingleActionInterface
                 ]
             );
 
+            // The file is still stored even when it cannot be processed
+            $mediaStorage->addStorageUsed($uploadedSize);
+            $this->em->persist($mediaStorage);
+            $this->em->flush();
+
             return $response->withJson(Error::fromException($e));
         }
 

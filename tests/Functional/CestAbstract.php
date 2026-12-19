@@ -15,13 +15,18 @@ use App\Entity\RolePermission;
 use App\Entity\Settings;
 use App\Entity\Station;
 use App\Entity\StationMedia;
+use App\Entity\StorageLocationAdapter\StorageLocationAdapterInterface;
 use App\Entity\User;
 use App\Enums\GlobalPermissions;
 use App\Environment;
+use App\Flysystem\Adapter\ExtendedAdapterInterface;
+use App\Flysystem\RemoteFilesystem;
 use App\Media\MediaProcessor;
 use App\Security\SplitToken;
 use App\Tests\Module;
+use DI\FactoryInterface;
 use FunctionalTester;
+use Mockery;
 use Psr\Container\ContainerInterface;
 use ReflectionProperty;
 use RuntimeException;
@@ -213,6 +218,53 @@ abstract class CestAbstract
             $filesystem->remove($mediaPath);
             $filesystem->rename($unmountedPath, $mediaPath);
         }
+    }
+
+    protected function getMediaStorageAdapter(): ExtendedAdapterInterface
+    {
+        return $this->di->get(StorageLocationRepository::class)
+            ->getAdapter($this->getTestStation()->media_storage_location)
+            ->getFilesystem()
+            ->getAdapter();
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $className
+     *
+     * @return T
+     */
+    protected function makeWithMediaStorageAdapter(string $className, ExtendedAdapterInterface $adapter): object
+    {
+        $storageLocationAdapter = Mockery::mock(StorageLocationAdapterInterface::class);
+        $storageLocationAdapter->allows('getFilesystem')->andReturn(new RemoteFilesystem($adapter));
+
+        $storageLocationRepo = Mockery::mock(StorageLocationRepository::class);
+        $storageLocationRepo->allows('getAdapter')->andReturn($storageLocationAdapter);
+
+        return $this->di->get(FactoryInterface::class)->make(
+            $className,
+            ['storageLocationRepo' => $storageLocationRepo]
+        );
+    }
+
+    protected function countMediaWithPath(string $path): int
+    {
+        return $this->em->getRepository(StationMedia::class)->count([
+            'storage_location' => $this->getTestStation()->media_storage_location,
+            'path' => $path,
+        ]);
+    }
+
+    /**
+     * @return string A temporary copy, as an upload removes its local file
+     */
+    protected function copyForUpload(string $sourcePath): string
+    {
+        $localPath = $this->getTestStation()->getRadioTempDir() . '/' . basename($sourcePath);
+        new Filesystem()->copy($sourcePath, $localPath);
+
+        return $localPath;
     }
 
     /**

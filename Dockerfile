@@ -8,7 +8,7 @@ FROM mariadb:lts-noble AS mariadb
 #
 # Built-in docs build step
 #
-FROM ghcr.io/azuracast/azuracast.com:builtin@sha256:f7c41278613d113375ca285ba85f770c6f1daf2a08d8a3da42540389b15a2647 AS docs
+FROM ghcr.io/azuracast/azuracast.com:builtin@sha256:7727d0d23b7a5dc9252d66cda1296247072696072cf2726f4b7ae2f7a9f10b1d AS docs
 
 #
 # Icecast-KH with AzuraCast customizations build step

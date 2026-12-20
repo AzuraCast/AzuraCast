@@ -13,7 +13,6 @@ use const JSON_THROW_ON_ERROR;
 class Api_Stations_FilesCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function editOnlyRewritesTheFileWhenFileBackedFieldsChange(FunctionalTester $I): void
@@ -52,7 +51,6 @@ class Api_Stations_FilesCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function editCustomFieldRewritesTheFile(FunctionalTester $I): void
@@ -63,7 +61,6 @@ class Api_Stations_FilesCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function editCustomFieldWithCustomTagRewritesTheFile(FunctionalTester $I): void
@@ -74,7 +71,6 @@ class Api_Stations_FilesCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function searchListsMediaWhoseFileIsMissing(FunctionalTester $I): void
@@ -105,7 +101,6 @@ class Api_Stations_FilesCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function searchShowsTheStoredMediaSize(FunctionalTester $I): void

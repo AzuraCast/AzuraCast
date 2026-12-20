@@ -11,6 +11,7 @@ use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Enums\StationBackendPerformanceModes;
+use App\Entity\Station;
 use App\Entity\StationBackendConfiguration;
 use App\Entity\StationPlaylist;
 use App\Entity\StationSchedule;
@@ -37,6 +38,8 @@ final class ConfigWriter implements EventSubscriberInterface
 {
     use EnvironmentAwareTrait;
     use SettingsAwareTrait;
+
+    public const string HLS_MAIN_PLAYLIST = 'live.m3u8';
 
     public function __construct(
         private readonly Liquidsoap $liquidsoap,
@@ -225,7 +228,7 @@ final class ConfigWriter implements EventSubscriberInterface
                 $playlistVarName .= '_' . $playlist->id;
             }
 
-            $scheduleItems = $playlist->schedule_items;
+            $scheduleItems = $playlist->getStandaloneScheduleItems();
 
             $playlistVarNames[] = $playlistVarName;
             $playlistConfigLines = [];
@@ -274,8 +277,12 @@ final class ConfigWriter implements EventSubscriberInterface
                 $remoteUrlFunc = 'mksafe(buffer(buffer=' . $buffer . '., '
                     . $inputFunc . '(' . self::toRawString($remoteUrl) . ')))';
 
-                if (0 === $scheduleItems->count()) {
+                if ($playlist->schedule_items->count() === 0) {
                     $fallbackRemoteUrl = $remoteUrlFunc;
+                    continue;
+                }
+
+                if ($scheduleItems->count() === 0) {
                     continue;
                 }
 
@@ -301,8 +308,8 @@ final class ConfigWriter implements EventSubscriberInterface
 
             $event->appendLines($playlistConfigLines);
 
-            // Playlists that are members of groups are only switched in Liquidsoap when they
-            // are scheduled since groups cannot be expressed in Liquidsoap
+            // Playlists that are members of groups are only switched in Liquidsoap through their
+            // standalone schedule items since groups cannot be expressed in Liquidsoap
             if ($playlist->playlist_groups->count() > 0 && $scheduleItems->count() === 0) {
                 continue;
             }
@@ -872,7 +879,8 @@ final class ConfigWriter implements EventSubscriberInterface
 
         $event->appendLines($lsConfig);
 
-        $configDir = $station->getRadioConfigDir();
+        $hlsMainPlaylist = self::HLS_MAIN_PLAYLIST;
+        $hlsStateFile = self::getHlsStateFile($station);
         $hlsBaseDir = $station->getRadioHlsDir();
 
         $backendConfig = $event->getBackendConfig();
@@ -888,12 +896,12 @@ final class ConfigWriter implements EventSubscriberInterface
                 "#{seg_meta.stream_name}_#{seg_duration}_#{seg_timestamp}_#{seg_meta.position}.#{seg_meta.extname}"
             end
 
-            output.file.hls(playlist="live.m3u8",
+            output.file.hls(playlist="{$hlsMainPlaylist}",
                 segment_duration={$hlsSegmentLength}.0,
                 segments={$hlsSegmentsInPlaylist},
                 segments_overhead={$hlsSegmentsOverhead},
                 segment_name=hls_segment_name,
-                persist_at="{$configDir}/hls.config",
+                persist_at="{$hlsStateFile}",
                 temp_dir="#{settings.azuracast.temp_path()}",
                 "{$hlsBaseDir}",
                 hls_streams,
@@ -901,6 +909,11 @@ final class ConfigWriter implements EventSubscriberInterface
             )
             LIQ
         );
+    }
+
+    public static function getHlsStateFile(Station $station): string
+    {
+        return $station->getRadioConfigDir() . '/hls.config';
     }
 
     public function writeRemoteBroadcastConfiguration(WriteLiquidsoapConfiguration $event): void

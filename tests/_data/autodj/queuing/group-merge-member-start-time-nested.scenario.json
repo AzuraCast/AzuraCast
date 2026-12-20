@@ -1,0 +1,53 @@
+{
+  "description": "A sequential Once-Per-Hour (:58) group with the 'merge' backend option holds 'Opener' (180 s), 'News Block' and 'Sponsor Message' (30 s, scheduled 22:03-22:30 UTC). 'News Block' is an unscheduled merged group of 'News Jingle' (30 s) and 'Headlines' (60 s, scheduled 22:02-22:30). In the block starting 21:58:40, 'News Block' starts at 22:01:40 and its own rows follow from there, so 'Headlines' starts at 22:02:10 inside its window. Counting only the rows of one level would put it at 22:01:40 or 21:59:10, too early for its window. 'Sponsor Message' starts after every row of 'News Block', at 22:03:10 inside its window; counting only the first row of 'News Block' would put it at 22:02:10.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "member-start-adds-up-rows-of-outer-and-nested-block",
+      "now": "2026-12-05T21:58:40+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener",
+              "playlist_chain_refs": [
+                "hourly",
+                "opener"
+              ]
+            },
+            {
+              "playlist_ref": "news-jingle",
+              "media_ref": "mNewsJingle",
+              "playlist_chain_refs": [
+                "hourly",
+                "news-block",
+                "news-jingle"
+              ]
+            },
+            {
+              "playlist_ref": "headlines",
+              "media_ref": "mHeadlines",
+              "playlist_chain_refs": [
+                "hourly",
+                "news-block",
+                "headlines"
+              ]
+            },
+            {
+              "playlist_ref": "sponsor",
+              "media_ref": "mSponsor",
+              "playlist_chain_refs": [
+                "hourly",
+                "sponsor"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -142,6 +142,8 @@ final class ServicesController
             new StationServiceStatus(
                 backendRunning: null !== $backend && $backend->isRunning($station),
                 frontendRunning: null !== $frontend && $frontend->isRunning($station),
+                stationHasStarted: $station->has_started,
+                stationNeedsRestart: $station->needs_restart,
             )
         );
     }

@@ -11,6 +11,130 @@ release channel, you can take advantage of these new features and fixes.
 
 ---
 
+# AzuraCast 0.24.2 (Dec 20, 2026)
+
+## New Features/Changes
+
+- **Play Only via Playlist Groups**: Schedule items of playlists that are members of a playlist group now have a "Play
+  Only via Playlist Groups" option.
+    - The playlist then only plays as part of its groups during that schedule.
+    - These schedule items are not shown in the schedule view and the public schedule.
+
+- The "Reshuffle" button on the playlists page is now labeled "Restart" for sequential playlists and is no longer shown
+  for playlists with random playback order.
+
+- Playlist groups that avoid duplicate artists and titles are now marked with an "Avoids Duplicates" badge on the
+  "Memberships" tab of their member playlists.
+
+## Code Quality/Technical Changes
+
+- Updated to Liquidsoap 2.4.7.
+    - Liquidsoap now checks the server certificate when broadcasting to a remote relay over HTTPS.
+    - Relays whose certificate does not match their host will no longer connect.
+
+- Updated Icecast-KH to kh23, fixing crashes of Icecast:
+    - When listeners connect to a station that uses listener authentication.
+    - When the AutoDJ reconnects while listeners are on the fallback file.
+
+- Updated PHP to 8.5.14.
+
+- Minor change to prevent newlines in annotations sent to Liquidsoap.
+
+- DJ/Streamer usernames cannot have slashes in them.
+
+- Only users who also have the "Manage Broadcasting" permission for a station can set a custom Mount Point listen URL or
+  custom frontend configuration for a Mount Point. Other aspects of a Mount Point can still be managed by users with the
+  "Manage Mount Points" permission.
+
+- The intro file of a Mount Point can now only be set by uploading a file, to prevent it from being used to read or
+  delete other configuration files of the station.
+
+- Creating API keys for other users now requires the "All Permissions" permission, to prevent users from creating keys
+  with more permissions than their own.
+
+- Restrict podcasts to playlists of stations that use the same podcast storage location.
+
+- The passwords of remote relays are now hidden in logs.
+
+- Newly generated self-signed SSL certificates now use a 4096-bit RSA key.
+
+## Bug Fixes
+
+- Fixed media actions on a file or folder also affecting files and folders with similar names, e.g. `Show_A` also
+  matching `Show-A`, `show_a` or `Show_AB`:
+    - Deleting, renaming or moving a folder no longer changes similarly named folders or their playlist links.
+    - Assigning a folder to a playlist no longer adds the files of similarly named folders.
+    - Setting the playlists of a folder no longer removes the playlists of folders differing only in capitalization,
+      and links a playlist even if such a folder already has it.
+    - Uploading a file into a folder no longer adds it to the playlists of folders differing only in capitalization.
+    - Searching inside a folder no longer finds files in similarly named folders.
+    - Subfolders in the media manager no longer show the playlists of parent folders differing only in capitalization.
+    - Clearing the computed AutoCue values of files or folders no longer clears those of similarly named ones.
+    - The console commands to reprocess media, clear extra metadata or clear computed AutoCue values now only affect the
+      given file or folder.
+
+- Fixed a batch delete through the API removing a station's whole media folder when given an empty path or "/".
+
+- Fixed playing or downloading media files and backups failing with "404 Not Found" when their path contains special
+  characters like "%".
+
+- Fixed uploads losing their playlists when they finished while the media sync was running.
+
+- Fixed uploads that cannot be processed not counting towards the storage quota.
+
+- Fixed unused HLS files never being removed from disk.
+
+- Fixed playlist files not updating after uploads and imports until the station was restarted.
+
+- Fixed changes to many media files at once skipping files:
+    - Batch actions in the media manager only applied to the first 25 files.
+    - CSV imports only set the playlists of the first 50 rows.
+
+- Fixed cover art that cannot be read stopping the media processing worker:
+    - Such cover art is no longer retried on every media sync.
+    - Logging an error about album artwork no longer exhausts the worker's memory.
+
+- Fixed the song request list offering songs that cannot currently be played:
+    - Group members are only listed while one of their groups is scheduled and allows them.
+    - All requestable playlists are listed while a Request Queue playlist can play.
+    - Nothing is listed while the request queue is blocked.
+    - Requests for songs that are not listed are rejected.
+    - Groups play the oldest request they allow.
+    - The public request list cache is reduced from 10 minutes to 1.
+
+- Fixed playlist group members being skipped when they could not avoid duplicate artists or titles, like:
+    - Jingle playlists.
+    - Playlists whose songs are all from the same artist.
+
+- Fixed the estimated play times of upcoming songs in the queue ignoring the cue points computed by AutoCue.
+
+- Fixed songs from the general rotation playing between the members of a scheduled playlist group when the queue was
+  ahead of the schedule.
+
+- Fixed the schedules of members of merged playlist groups:
+    - Members whose schedule starts during the merged block are no longer skipped.
+    - Members whose schedule has ended by their turn are now skipped.
+
+- Fixed playlist groups getting stuck on merged playlists set to "Play fully before advancing":
+    - The setting is now hidden and ignored for merged playlists.
+
+- Fixed the "Playlist Grouping" tab not working when AzuraCast is accessed through a reverse proxy.
+
+- Fixed schedule views missing the last night of multi-night overnight schedules.
+
+- Fixed errors when searching a paginated table while on a later page.
+
+- Fixed "Invalid host" errors when a reverse proxy sends an `X-Forwarded-Host` header that includes a port, or when
+  several proxies are chained.
+
+- Re-added the `stationHasStarted` and `stationNeedsRestart` fields to the station status API.
+
+- Fixed public podcast endpoints returning episodes that are not published.
+
+- Fixed the "First Connected" and "Latest Update" dates on the AzuraRelays administration page.
+
+---
+
 # AzuraCast 0.24.1 (Nov 19, 2026)
 
 ## New Features/Changes

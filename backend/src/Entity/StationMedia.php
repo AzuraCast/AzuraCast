@@ -11,6 +11,7 @@ use App\Flysystem\StationFilesystems;
 use App\Media\Enums\MetadataTags;
 use App\Media\Metadata;
 use App\Media\MetadataInterface;
+use App\Radio\AutoDJ\CuePoints;
 use App\Utilities\Types;
 use Azura\Normalizer\Attributes\DeepNormalize;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -144,25 +145,11 @@ final class StationMedia implements
     }
 
     /**
-     * Get the length with cue-in and cue-out points included.
+     * Get the length between the cue-in and cue-out points the station plays it with.
      */
-    public function getCalculatedLength(): float
+    public function getCalculatedLength(Station $station): float
     {
-        $length = $this->length;
-        $extraMeta = $this->extra_metadata;
-
-        $cueOut = $extraMeta->cue_out;
-        if ($cueOut > 0) {
-            $lengthRemoved = $length - $cueOut;
-            $length -= $lengthRemoved;
-        }
-
-        $cueIn = $extraMeta->cue_in;
-        if ($cueIn > 0) {
-            $length -= $cueIn;
-        }
-
-        return $length;
+        return CuePoints::forMedia($station, $this)?->getLength() ?? $this->length;
     }
 
     /**

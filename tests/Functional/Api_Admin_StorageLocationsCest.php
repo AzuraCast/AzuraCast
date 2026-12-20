@@ -11,7 +11,6 @@ use FunctionalTester;
 class Api_Admin_StorageLocationsCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function manageStorageLocations(FunctionalTester $I): void

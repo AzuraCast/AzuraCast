@@ -5,7 +5,7 @@ info:
   license:
     name: 'GNU Affero General Public License v3.0 or later'
     url: 'https://www.gnu.org/licenses/agpl-3.0.txt'
-  version: 0.24.1
+  version: 0.24.2
 servers:
   -
     url: 'https://demo.azuracast.com/api'
@@ -3879,7 +3879,7 @@ paths:
     put:
       tags:
         - 'Stations: Playlists'
-      summary: 'Re-shuffle a playlist whose playback order is "shuffled".'
+      summary: 'Re-shuffle a shuffled playlist or restart a sequential playlist from the top.'
       operationId: putReshufflePlaylist
       parameters:
         -
@@ -8429,6 +8429,7 @@ components:
       required:
         - id
         - name
+        - avoids_duplicates
       properties:
         id:
           description: 'The unique identifier of the parent group.'
@@ -8438,6 +8439,10 @@ components:
           description: 'The name of the parent group.'
           type: string
           example: 'My Group'
+        avoids_duplicates:
+          description: 'Whether this group or any group it is nested in has "Avoid Duplicate Artists/Titles" enabled.'
+          type: boolean
+          example: true
       type: object
     Api_StationPlaylistQueue:
       properties:
@@ -8819,6 +8824,8 @@ components:
       required:
         - backendRunning
         - frontendRunning
+        - stationHasStarted
+        - stationNeedsRestart
       properties:
         backendRunning:
           type: boolean
@@ -8826,6 +8833,14 @@ components:
         frontendRunning:
           type: boolean
           example: true
+        stationHasStarted:
+          description: 'Whether the station has been started since it was created or last disabled.'
+          type: boolean
+          example: true
+        stationNeedsRestart:
+          description: 'Whether the station has pending changes that require a restart.'
+          type: boolean
+          example: false
       type: object
     Api_StationStreamer:
       required:
@@ -10698,6 +10713,10 @@ components:
               example: false
             reset_queue_recursive:
               description: 'Also reset nested playlist groups and member playlists (playlist groups only). Members with preserve_queue_on_recursive_reset keep their queues.'
+              type: boolean
+              example: false
+            play_only_via_groups:
+              description: 'While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group. With prevent_requests, the request queue is only blocked while the playlist can play.'
               type: boolean
               example: false
           type: object

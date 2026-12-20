@@ -34,7 +34,12 @@ final class StationMediaComputedAutoCue extends AbstractArrayEntity
 
     public function isValidFor(int $mtime): bool
     {
-        return $this->mtime === $mtime && !$this->isExpired();
+        return $this->isComputedFor($mtime) && !$this->isExpired();
+    }
+
+    public function isComputedFor(int $mtime): bool
+    {
+        return $this->mtime === $mtime;
     }
 
     /**

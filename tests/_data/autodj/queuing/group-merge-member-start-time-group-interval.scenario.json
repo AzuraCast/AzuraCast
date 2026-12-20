@@ -1,0 +1,48 @@
+{
+  "description": "A sequential Once-Per-Hour (:58) group with the 'merge' backend option and no schedule holds 'Long Show' (one 2400 s track) and 'Outro' (10 s). In the block starting 20:58:00 the outro starts at 21:38:00, 40 minutes after the block's start. A Once-Per-Hour group is not due again while it was played in the last 30 minutes, and that counts from the start of its block, not from the start of its last member. The group therefore counts as played at 20:58:00, and the 21:58:00 block plays both members again. Counted from the outro's start, the group would look played 20 minutes before 21:58:00 and that block would be skipped.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "next-hourly-block-plays-although-last-member-of-previous-block-started-40-minutes-late",
+      "now": "2026-12-05T20:58:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "long-show",
+              "media_ref": "mLongShow",
+              "playlist_chain_refs": [
+                "hourly",
+                "long-show"
+              ]
+            },
+            {
+              "playlist_ref": "outro",
+              "media_ref": "mOutro",
+              "playlist_chain_refs": [
+                "hourly",
+                "outro"
+              ]
+            }
+          ]
+        },
+        {
+          "now": "2026-12-05T21:58:00+00:00",
+          "entries": [
+            {
+              "playlist_ref": "long-show",
+              "media_ref": "mLongShow"
+            },
+            {
+              "playlist_ref": "outro",
+              "media_ref": "mOutro"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

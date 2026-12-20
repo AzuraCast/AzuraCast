@@ -6,6 +6,7 @@ namespace App\Event\Radio;
 
 use App\Entity\Station;
 use App\Entity\StationQueue;
+use App\Radio\AutoDJ\BuildQueueContext;
 use App\Utilities\Time;
 use DateTimeImmutable;
 use Symfony\Contracts\EventDispatcher\Event;
@@ -17,22 +18,33 @@ final class BuildQueue extends Event
 
     private DateTimeImmutable $expectedCueTime;
 
-    private DateTimeImmutable $expectedPlayTime;
+    private readonly BuildQueueContext $context;
 
     public function __construct(
-        private readonly Station $station,
+        Station $station,
         ?DateTimeImmutable $expectedCueTime = null,
         ?DateTimeImmutable $expectedPlayTime = null,
-        private readonly ?string $lastPlayedSongId = null,
-        private readonly bool $isInterrupting = false
+        ?string $lastPlayedSongId = null,
+        bool $isInterrupting = false
     ) {
         $this->expectedCueTime = $expectedCueTime ?? Time::nowUtc();
-        $this->expectedPlayTime = $expectedPlayTime ?? Time::nowUtc();
+
+        $this->context = new BuildQueueContext(
+            $station,
+            $expectedPlayTime ?? Time::nowUtc(),
+            $lastPlayedSongId,
+            $isInterrupting
+        );
+    }
+
+    public function getContext(): BuildQueueContext
+    {
+        return $this->context;
     }
 
     public function getStation(): Station
     {
-        return $this->station;
+        return $this->context->station;
     }
 
     public function getExpectedCueTime(): DateTimeImmutable
@@ -46,17 +58,17 @@ final class BuildQueue extends Event
      */
     public function getExpectedPlayTime(): DateTimeImmutable
     {
-        return $this->expectedPlayTime;
+        return $this->context->expectedPlayTime;
     }
 
     public function getLastPlayedSongId(): ?string
     {
-        return $this->lastPlayedSongId;
+        return $this->context->lastPlayedSongId;
     }
 
     public function isInterrupting(): bool
     {
-        return $this->isInterrupting;
+        return $this->context->isInterrupting;
     }
 
     /**
@@ -78,7 +90,7 @@ final class BuildQueue extends Event
         }
 
         if (!is_array($nextSongs)) {
-            if ($this->lastPlayedSongId === $nextSongs->song_id) {
+            if ($this->context->lastPlayedSongId === $nextSongs->song_id) {
                 return false;
             }
 

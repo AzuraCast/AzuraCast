@@ -137,6 +137,15 @@ final class StationSchedule implements IdentifiableEntityInterface
         set => $value && $this->reset_queue_at_start;
     }
 
+    #[
+        OA\Property(
+            description: "While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group. With prevent_requests, the request queue is only blocked while the playlist can play.",
+            example: false
+        ),
+        ORM\Column
+    ]
+    public bool $play_only_via_groups = false;
+
     public function __construct(StationPlaylist|StationStreamer $relation)
     {
         if ($relation instanceof StationPlaylist) {

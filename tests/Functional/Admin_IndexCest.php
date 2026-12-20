@@ -9,7 +9,6 @@ use FunctionalTester;
 class Admin_IndexCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function seeAdminHomepage(FunctionalTester $I): void

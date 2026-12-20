@@ -13,6 +13,7 @@ use App\Entity\Repository\StationPlaylistRepository;
 use App\Entity\StationMedia;
 use App\Http\Response;
 use App\Http\ServerRequest;
+use App\Media\BatchUtilities;
 use App\OpenApi;
 use App\Radio\PlaylistParser;
 use App\Utilities\File;
@@ -50,7 +51,8 @@ final class ImportAction implements SingleActionInterface
 
     public function __construct(
         private readonly StationPlaylistRepository $playlistRepo,
-        private readonly StationPlaylistMediaRepository $spmRepo
+        private readonly StationPlaylistMediaRepository $spmRepo,
+        private readonly BatchUtilities $batchUtilities
     ) {
     }
 
@@ -216,6 +218,10 @@ final class ImportAction implements SingleActionInterface
             }
 
             $this->em->flush();
+
+            if ($foundPaths > 0) {
+                $this->batchUtilities->writePlaylistChanges([$playlist->id]);
+            }
         }
 
         return $response->withJson(

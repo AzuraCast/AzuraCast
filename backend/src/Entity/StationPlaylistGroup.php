@@ -75,6 +75,7 @@ final class StationPlaylistGroup implements JsonSerializable, IdentifiableEntity
         ORM\Column
     ]
     public bool $play_full_cycle = false {
+        get => $this->play_full_cycle && $this->supportsPlayFullCycle();
         set (bool $value) {
             $this->play_full_cycle = $value && $this->supportsPlayFullCycle();
 
@@ -142,6 +143,7 @@ final class StationPlaylistGroup implements JsonSerializable, IdentifiableEntity
         return $this->playlist->source === PlaylistSources::Requests
             || (
                 $this->playlist->source === PlaylistSources::Songs
+                && !$this->playlist->backendMerge()
                 && in_array(
                     $this->playlist->order,
                     [PlaylistOrders::Sequential, PlaylistOrders::Shuffle],

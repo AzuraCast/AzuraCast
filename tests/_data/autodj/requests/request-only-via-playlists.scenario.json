@@ -1,5 +1,5 @@
 {
-  "description": "With station.requests_only_via_playlists enabled, the global request queue is disabled entirely: a pending, otherwise-playable request is ignored and normal rotation plays instead.",
+  "description": "With station.requests_only_via_playlists enabled, the global request queue is disabled entirely: a pending, otherwise-playable request is ignored and normal rotation plays instead. The rotation playlist's schedule item has prevent_requests. That only blocks the global request queue, so the playlists keep offering requests inside its window.",
   "modes": [
     "in_memory",
     "integration"
@@ -15,6 +15,10 @@
             "skip_delay": true
           }
         ]
+      },
+      "expect_requestable": {
+        "lib": true,
+        "rot": true
       },
       "expect_sequence": [
         {

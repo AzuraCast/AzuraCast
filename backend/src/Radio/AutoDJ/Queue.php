@@ -50,10 +50,10 @@ final class Queue
         // Get expected play time of each item.
         $currentSong = $station->current_song;
         if (null !== $currentSong) {
-            $expectedPlayTime = $this->addDurationToTime(
+            $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $currentSong->timestamp_start,
-                $currentSong->duration
+                $currentSong
             );
 
             if ($expectedPlayTime < $expectedCueTime) {
@@ -70,26 +70,42 @@ final class Queue
         $lastSongId = null;
         $queueLength = 0;
 
+        // Once a track picked from a schedule window is playing or queued,
+        // later rows are checked as if that window has started
+        $scheduleWindowStart = Time::toNullableUtcCarbonImmutable($currentSong?->timestamp_schedule_start);
+
         foreach ($upcomingQueue as $queueRow) {
+            $queueRow->updateDuration();
+
             if ($queueRow->sent_to_autodj) {
-                $expectedCueTime = $this->addDurationToTime(
+                $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $queueRow->timestamp_cued,
-                    $queueRow->duration
+                    $queueRow
                 );
 
                 if (0 === $queueLength) {
                     $queueLength = 1;
                 }
             } else {
-                if (!$this->isQueueRowStillValid($station, $queueRow, $expectedPlayTime)) {
+                $scheduleCheckTime = $this->getScheduleCheckTime(
+                    $this->scheduler->applyScheduleStartTolerance($station, $expectedPlayTime),
+                    $scheduleWindowStart
+                );
+
+                if (!$this->isQueueRowStillValid($queueRow, $scheduleCheckTime)) {
                     $this->restorePlaylistQueueSlot($queueRow);
                     $this->em->remove($queueRow);
                     continue;
                 }
 
                 $queueRow->timestamp_cued = $expectedCueTime;
-                $expectedCueTime = $this->addDurationToTime($station, $expectedCueTime, $queueRow->duration);
+
+                $expectedCueTime = ExpectedPlayTime::afterTrack(
+                    $station,
+                    $expectedCueTime,
+                    $queueRow
+                );
 
                 // Only append to queue length for uncued songs.
                 $queueLength++;
@@ -98,9 +114,18 @@ final class Queue
             $queueRow->timestamp_played = $expectedPlayTime;
             $this->em->persist($queueRow);
 
-            $expectedPlayTime = $this->addDurationToTime($station, $expectedPlayTime, $queueRow->duration);
+            $expectedPlayTime = ExpectedPlayTime::afterTrack(
+                $station,
+                $expectedPlayTime,
+                $queueRow
+            );
 
             $lastSongId = $queueRow->song_id;
+
+            $scheduleWindowStart = $this->getLatestScheduleWindowStartOf(
+                $scheduleWindowStart,
+                $queueRow->timestamp_schedule_start
+            );
         }
 
         $this->em->flush();
@@ -114,19 +139,31 @@ final class Queue
                 ]
             );
 
-            $expectedPlayTimeForSchedule = $this->scheduler->applyScheduleStartTolerance(
+            $toleratedPlayTime = $this->scheduler->applyScheduleStartTolerance(
                 $station,
                 $expectedPlayTime
             );
+
+            $expectedPlayTimeForSchedule = $this->getScheduleCheckTime($toleratedPlayTime, $scheduleWindowStart);
 
             // Push another test handler specifically for this one queue task.
             $testHandler = new TestHandler(LogLevel::DEBUG, true);
             $this->logger->pushHandler($testHandler);
 
-            if (!$expectedPlayTimeForSchedule->equalTo($expectedPlayTime)) {
+            if (!$toleratedPlayTime->equalTo($expectedPlayTime)) {
                 $toleranceSeconds = Scheduler::SCHEDULE_START_TOLERANCE_SECONDS;
                 $this->logger->debug(
                     "Checking schedules {$toleranceSeconds}s after expected play time as a schedule starts by then.",
+                    [
+                        'expected_play_time' => (string) $expectedPlayTime,
+                        'schedule_check_time' => (string) $toleratedPlayTime,
+                    ]
+                );
+            }
+
+            if (!$expectedPlayTimeForSchedule->equalTo($toleratedPlayTime)) {
+                $this->logger->debug(
+                    'Checking schedules at the window start a playing or queued track was picked in.',
                     [
                         'expected_play_time' => (string) $expectedPlayTime,
                         'schedule_check_time' => (string) $expectedPlayTimeForSchedule,
@@ -165,15 +202,20 @@ final class Queue
 
                 $lastSongId = $queueRow->song_id;
 
-                $expectedCueTime = $this->addDurationToTime(
+                $scheduleWindowStart = $this->getLatestScheduleWindowStartOf(
+                    $scheduleWindowStart,
+                    $queueRow->timestamp_schedule_start
+                );
+
+                $expectedCueTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedCueTime,
-                    $queueRow->duration
+                    $queueRow
                 );
-                $expectedPlayTime = $this->addDurationToTime(
+                $expectedPlayTime = ExpectedPlayTime::afterTrack(
                     $station,
                     $expectedPlayTime,
-                    $queueRow->duration
+                    $queueRow
                 );
 
                 $queueLength++;
@@ -239,35 +281,41 @@ final class Queue
 
             $this->queueLogCache->setLog($queueRow, $testHandler->getRecords());
 
-            $expectedPlayTime = $this->addDurationToTime(
+            $expectedPlayTime = ExpectedPlayTime::afterTrack(
                 $station,
                 $expectedPlayTime,
-                $queueRow->duration
+                $queueRow
             );
         }
 
         return $nextSongs;
     }
 
-    private function addDurationToTime(
-        Station $station,
-        DateTimeInterface $now,
-        ?float $duration
+    private function getScheduleCheckTime(
+        CarbonImmutable $toleratedPlayTime,
+        ?CarbonImmutable $scheduleWindowStart
     ): CarbonImmutable {
-        $duration ??= 1;
+        return ($scheduleWindowStart === null)
+            ? $toleratedPlayTime
+            : $toleratedPlayTime->max($scheduleWindowStart);
+    }
 
-        $startNext = $station->backend_config->getCrossfadeDuration();
+    private function getLatestScheduleWindowStartOf(
+        ?CarbonImmutable $scheduleWindowStart,
+        ?DateTimeInterface $rowScheduleWindowStart
+    ): ?CarbonImmutable {
+        $rowScheduleWindowStart = Time::toNullableUtcCarbonImmutable($rowScheduleWindowStart);
 
-        $now = CarbonImmutable::instance($now)->addSeconds($duration);
-        return ($duration >= $startNext)
-            ? $now->subMilliseconds((int)($startNext * 1000))
-            : $now;
+        return match (true) {
+            $rowScheduleWindowStart === null => $scheduleWindowStart,
+            $scheduleWindowStart === null => $rowScheduleWindowStart,
+            default => $scheduleWindowStart->max($rowScheduleWindowStart),
+        };
     }
 
     private function isQueueRowStillValid(
-        Station $station,
         StationQueue $queueRow,
-        CarbonImmutable $expectedPlayTime
+        CarbonImmutable $scheduleCheckTime
     ): bool {
         $playlist = $queueRow->playlist;
         if (null === $playlist) {
@@ -282,7 +330,7 @@ final class Queue
         // row is not removed when a group schedule window starts mid-queue.
         return $this->scheduler->isPlaylistScheduledToPlayNow(
             $playlist,
-            $this->scheduler->applyScheduleStartTolerance($station, $expectedPlayTime),
+            $scheduleCheckTime,
             excludeSpecialRules: true
         );
     }

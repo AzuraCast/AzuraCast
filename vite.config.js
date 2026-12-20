@@ -20,7 +20,7 @@ glob.sync('./frontend/js/pages/**/*.js').forEach((path) => {
 
 // Ensure all images are included in the manifest.
 glob.sync('./frontend/img/**/*.*').forEach((path) => {
-    const entry = path.replace(/\.[^/.]+$/g, '')
+    const entry = path.replace(/\.([^/.]+)$/g, '_$1')
         .replace(/^frontend\/img\//g, '')
         .replace(/\//g, '');
 

@@ -61,6 +61,9 @@ final class ConfigWriter implements EventSubscriberInterface
                 proxy_set_header          Cookie "";
                 proxy_connect_timeout     60;
 
+                # Icecast-KH kh23 misplaces ICY metadata blocks on requests with a Range header.
+                proxy_set_header          Range "";
+
                 proxy_set_header Host \$host/{$listenBaseUrl};
 
                 set \$args \$args&_ic2=1;

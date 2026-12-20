@@ -191,6 +191,23 @@ final class QueueBuilderCasesTest extends Unit
             );
         }
 
+        if ($expect->duration !== null) {
+            self::assertEqualsWithDelta(
+                $expect->duration,
+                (float) $first->duration,
+                0.001,
+                "[{$label}] Queue row duration{$logTrace}"
+            );
+        }
+
+        if ($expect->customUri !== null) {
+            self::assertSame(
+                $expect->customUri,
+                $first->autodj_custom_uri,
+                "[{$label}] Queue row custom URI{$logTrace}"
+            );
+        }
+
         if ($expect->mode === ExpectQueueMode::Exact) {
             if ($expect->playlistRef !== null) {
                 self::assertSame(

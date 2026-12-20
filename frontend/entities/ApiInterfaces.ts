@@ -1318,6 +1318,11 @@ export interface ApiStationPlaylistParentGroup {
      * @example "My Group"
      */
     name: string;
+    /**
+     * Whether this group or any group it is nested in has "Avoid Duplicate Artists/Titles" enabled.
+     * @example true
+     */
+    avoids_duplicates: boolean;
 }
 
 export interface ApiStationPlaylistQueue {
@@ -1620,6 +1625,16 @@ export interface ApiStationServiceStatus {
     backendRunning: boolean;
     /** @example true */
     frontendRunning: boolean;
+    /**
+     * Whether the station has been started since it was created or last disabled.
+     * @example true
+     */
+    stationHasStarted: boolean;
+    /**
+     * Whether the station has pending changes that require a restart.
+     * @example false
+     */
+    stationNeedsRestart: boolean;
 }
 
 export interface ApiStationStreamer {
@@ -2787,6 +2802,11 @@ export type StationSchedule = HasAutoIncrementId & {
      * @example false
      */
     reset_queue_recursive?: boolean;
+    /**
+     * While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group. With prevent_requests, the request queue is only blocked while the playlist can play.
+     * @example false
+     */
+    play_only_via_groups?: boolean;
 };
 
 /** Station streamers (DJ accounts) allowed to broadcast to a station. */

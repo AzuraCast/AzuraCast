@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Entity\Api\ResolvableUrl;
+use App\Entity\Interfaces\EntityGroupsInterface;
 use App\Radio\Backend\Liquidsoap\EncodableInterface;
 use App\Radio\Backend\Liquidsoap\EncodingFormat;
 use App\Radio\Backend\Liquidsoap\OutputtableInterface;
@@ -18,6 +19,7 @@ use Doctrine\ORM\Mapping as ORM;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\UriInterface;
 use Stringable;
+use Symfony\Component\Serializer\Attribute as Serializer;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
@@ -43,7 +45,8 @@ final class StationMount implements
 
     #[
         ORM\ManyToOne(inversedBy: 'mounts'),
-        ORM\JoinColumn(name: 'station_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')
+        ORM\JoinColumn(name: 'station_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE'),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public Station $station;
 
@@ -59,7 +62,8 @@ final class StationMount implements
     #[
         OA\Property(example: "/radio.mp3"),
         ORM\Column(length: 100),
-        Assert\NotBlank
+        Assert\NotBlank,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public string $name = '' {
         set => $this->truncateString('/' . ltrim($value, '/'), 100);
@@ -67,7 +71,8 @@ final class StationMount implements
 
     #[
         OA\Property(example: "128kbps MP3"),
-        ORM\Column(length: 255, nullable: false)
+        ORM\Column(length: 255, nullable: false),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public string $display_name = '' {
         get {
@@ -90,31 +95,36 @@ final class StationMount implements
 
     #[
         OA\Property(example: true),
-        ORM\Column
+        ORM\Column,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public bool $is_visible_on_public_pages = true;
 
     #[
         OA\Property(example: false),
-        ORM\Column
+        ORM\Column,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public bool $is_default = false;
 
     #[
         OA\Property(example: false),
-        ORM\Column
+        ORM\Column,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public bool $is_public = false;
 
     #[
         OA\Property(example: "/error.mp3"),
-        ORM\Column(length: 100, nullable: true)
+        ORM\Column(length: 100, nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?string $fallback_mount = null;
 
     #[
         OA\Property(example: "https://radio.example.com:8000/radio.mp3"),
-        ORM\Column(length: 255, nullable: true)
+        ORM\Column(length: 255, nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?string $relay_url = null {
         set => $this->truncateNullableString($value);
@@ -130,7 +140,8 @@ final class StationMount implements
 
     #[
         OA\Property(example: ""),
-        ORM\Column(length: 255, nullable: true)
+        ORM\Column(length: 255, nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?string $authhash = null {
         set => $this->truncateNullableString($value);
@@ -138,25 +149,29 @@ final class StationMount implements
 
     #[
         OA\Property(example: 43200),
-        ORM\Column(type: 'integer', nullable: false)
+        ORM\Column(type: 'integer', nullable: false),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public int $max_listener_duration = 0;
 
     #[
         OA\Property(example: true),
-        ORM\Column
+        ORM\Column,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public bool $enable_autodj = true;
 
     #[
         OA\Property(example: "mp3"),
-        ORM\Column(type: 'string', length: 10, nullable: true, enumType: StreamFormats::class)
+        ORM\Column(type: 'string', length: 10, nullable: true, enumType: StreamFormats::class),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?StreamFormats $autodj_format = StreamFormats::Mp3;
 
     #[
         OA\Property(example: 128),
-        ORM\Column(type: 'smallint', nullable: true)
+        ORM\Column(type: 'smallint', nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?int $autodj_bitrate = 128;
 
@@ -173,7 +188,8 @@ final class StationMount implements
 
     #[
         OA\Property(example: "https://custom-listen-url.example.com/stream.mp3"),
-        ORM\Column(length: 255, nullable: true)
+        ORM\Column(length: 255, nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_BROADCAST_MANAGER, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?string $custom_listen_url = null {
         set => $this->truncateNullableString($value);
@@ -187,12 +203,16 @@ final class StationMount implements
         );
     }
 
-    #[ORM\Column(length: 255, nullable: true)]
+    #[
+        ORM\Column(length: 255, nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
+    ]
     public ?string $intro_path = null;
 
     #[
         OA\Property,
-        ORM\Column(type: 'text', nullable: true)
+        ORM\Column(type: 'text', nullable: true),
+        Serializer\Groups([EntityGroupsInterface::GROUP_BROADCAST_MANAGER, EntityGroupsInterface::GROUP_ALL])
     ]
     public ?string $frontend_config = null;
 
@@ -202,7 +222,8 @@ final class StationMount implements
             example: 10
         ),
         ORM\Column,
-        Attributes\AuditIgnore
+        Attributes\AuditIgnore,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public int $listeners_unique = 0;
 
@@ -212,7 +233,8 @@ final class StationMount implements
             example: 12
         ),
         ORM\Column,
-        Attributes\AuditIgnore
+        Attributes\AuditIgnore,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
     ]
     public int $listeners_total = 0;
 

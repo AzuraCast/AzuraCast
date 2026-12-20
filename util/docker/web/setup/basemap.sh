@@ -16,6 +16,9 @@ wget --quiet -O pmtiles.tar.gz "https://github.com/protomaps/go-pmtiles/releases
 tar -xzf pmtiles.tar.gz pmtiles
 
 BUILD_DATE=$(date -u -d "yesterday" +'%Y%m%d')
+if ! wget --quiet --spider "https://build.protomaps.com/${BUILD_DATE}.pmtiles"; then
+    BUILD_DATE=$(date -u -d "2 days ago" +'%Y%m%d')
+fi
 
 mkdir -p /var/azuracast/maps
 ./pmtiles extract "https://build.protomaps.com/${BUILD_DATE}.pmtiles" \

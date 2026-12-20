@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Functional;
 
+use App\Entity\StationPlaylist;
 use App\Entity\StationPlaylistGroup;
+use App\Service\PlaylistConfiguration\PlaylistConfigurationExporter;
 use App\Service\PlaylistConfiguration\PlaylistConfigurationImporter;
 use FunctionalTester;
 
@@ -71,6 +73,55 @@ final class PlaylistConfigurationImporterCest extends CestAbstract
                 $memberRows
             )
         );
+    }
+
+    /**
+     * @before setupComplete
+     */
+    public function keepPlayOnlyViaGroupsThroughImportAndExport(FunctionalTester $I): void
+    {
+        $I->wantTo('Keep the play only via playlist groups option of schedule items through import and export.');
+
+        $summary = $this->di->get(PlaylistConfigurationImporter::class)->import(
+            [
+                'schema_version' => 1,
+                'type' => 'station',
+                'playlists' => [
+                    [
+                        ...$this->songsPlaylist('songs', 'Songs'),
+                        'schedules' => [
+                            [
+                                'start_time' => 900,
+                                'end_time' => 1000,
+                                'play_only_via_groups' => true,
+                            ],
+                            [
+                                'start_time' => 1400,
+                                'end_time' => 1500,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            $this->getTestStation()
+        );
+
+        $playlistId = $summary->playlistsByRef['songs']->id;
+
+        $this->em->clear();
+
+        $playlist = $this->em->find(StationPlaylist::class, $playlistId);
+        $I->assertNotNull($playlist);
+
+        $export = $this->di->get(PlaylistConfigurationExporter::class)->exportPlaylist($playlist);
+
+        $playOnlyViaGroupsByStartTime = [];
+        foreach ($export->playlistEntries[0]->schedules as $schedule) {
+            $playOnlyViaGroupsByStartTime[$schedule->startTime] = $schedule->jsonSerialize()['play_only_via_groups'];
+        }
+        ksort($playOnlyViaGroupsByStartTime);
+
+        $I->assertSame([900 => true, 1400 => false], $playOnlyViaGroupsByStartTime);
     }
 
     /**

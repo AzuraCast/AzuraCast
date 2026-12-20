@@ -21,7 +21,6 @@ class Api_Stations_ReportsCest extends CestAbstract
     use Asserts;
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function viewReports(FunctionalTester $I): void
@@ -48,7 +47,6 @@ class Api_Stations_ReportsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function downloadListenerReportsCsv(FunctionalTester $I): void
@@ -99,7 +97,6 @@ class Api_Stations_ReportsCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function downloadHistoryReportCsv(FunctionalTester $I): void

@@ -19,7 +19,6 @@ class Api_Stations_BulkMediaCest extends CestAbstract
     use Asserts;
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function downloadEscapesFormulaCells(FunctionalTester $I): void
@@ -44,7 +43,6 @@ class Api_Stations_BulkMediaCest extends CestAbstract
     }
 
     /**
-     * @before setupComplete
      * @before login
      */
     public function uploadRestoresEscapedFormulaCells(FunctionalTester $I): void

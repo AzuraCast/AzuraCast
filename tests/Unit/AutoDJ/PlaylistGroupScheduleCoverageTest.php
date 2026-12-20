@@ -4,37 +4,29 @@ declare(strict_types=1);
 
 namespace Unit\AutoDJ;
 
+use App\Tests\AutoDJ\DumpLoader;
 use App\Tests\AutoDJ\InMemoryAutoDjHarness;
 use App\Tests\AutoDJ\InMemoryAutoDjHarnessFactory;
 use App\Tests\AutoDJ\Scenario\ScenarioRuntime;
 use App\Utilities\DateRange;
 use Carbon\CarbonImmutable;
 use Codeception\Test\Unit;
-use RuntimeException;
-
-use const JSON_THROW_ON_ERROR;
 
 /**
  * Test for Scheduler::isPlaylistFullyCoveredByGroupSchedule() and
  * Scheduler::isPlaylistCoveredByGroupScheduleAt(), which drive the "plays via its
  * group during this window" badge in the station Schedule View and the suppression
  * of a member's standalone play while an ancestor group is schedule-active.
+ * Also covers Scheduler::isPlaylistScheduledToPlayNow() for standalone play.
  */
 final class PlaylistGroupScheduleCoverageTest extends Unit
 {
-    private function createHarness(): InMemoryAutoDjHarness
+    private function createHarness(string $dumpName = 'scheduling/group-schedule-coverage'): InMemoryAutoDjHarness
     {
-        $path = codecept_data_dir('autodj/scheduling/group-schedule-coverage.dump.json');
-
-        $contents = file_get_contents($path);
-        if ($contents === false) {
-            throw new RuntimeException(sprintf('Could not read fixture file "%s".', $path));
-        }
-
-        /** @var array<string, mixed> $dump */
-        $dump = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-
-        return (new InMemoryAutoDjHarnessFactory())->create($dump, ScenarioRuntime::fromArray([]));
+        return (new InMemoryAutoDjHarnessFactory())->create(
+            DumpLoader::loadDump($dumpName),
+            ScenarioRuntime::fromArray([])
+        );
     }
 
     private function createWindow(string $start, string $end): DateRange
@@ -160,6 +152,72 @@ final class PlaylistGroupScheduleCoverageTest extends Unit
             $harness->scheduler->isPlaylistCoveredByGroupScheduleAt(
                 $playlist,
                 CarbonImmutable::parse('2018-01-15T12:30:00+00:00')
+            )
+        );
+    }
+
+    public function testCoveredMemberIsNotScheduledToPlayStandalone(): void
+    {
+        $harness = $this->createHarness();
+        $playlist = $harness->entities->playlistForRef('inside');
+        $now = CarbonImmutable::parse('2018-01-15T12:30:00+00:00');
+
+        self::assertTrue($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now));
+        self::assertFalse($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, standalone: true));
+    }
+
+    public function testMemberWithoutScheduleItemsIsNotScheduledToPlayStandalone(): void
+    {
+        $harness = $this->createHarness();
+        $playlist = $harness->entities->playlistForRef('mid_grp');
+        $now = CarbonImmutable::parse('2018-01-15T03:30:00+00:00');
+
+        self::assertTrue($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now));
+        self::assertFalse($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, standalone: true));
+    }
+
+    public function testMemberWithOnlyGroupOnlyItemsIsNotScheduledToPlayStandalone(): void
+    {
+        $harness = $this->createHarness('queuing/group-member-only-via-groups');
+        $playlist = $harness->entities->playlistForRef('ads');
+        $now = CarbonImmutable::parse('2018-01-15T09:00:00+00:00');
+
+        self::assertTrue($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now));
+        self::assertFalse($harness->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, standalone: true));
+    }
+
+    public function testMemberIsScheduledToPlayStandaloneOnlyThroughItemsWithoutGroupOnlyFlag(): void
+    {
+        $harness = $this->createHarness('queuing/group-member-only-via-groups-mixed-items');
+        $playlist = $harness->entities->playlistForRef('ads');
+
+        self::assertTrue(
+            $harness->scheduler->isPlaylistScheduledToPlayNow(
+                $playlist,
+                CarbonImmutable::parse('2018-01-15T08:30:00+00:00'),
+                standalone: true
+            )
+        );
+        self::assertFalse(
+            $harness->scheduler->isPlaylistScheduledToPlayNow(
+                $playlist,
+                CarbonImmutable::parse('2018-01-15T12:00:00+00:00'),
+                standalone: true
+            )
+        );
+    }
+
+    public function testGroupOnlyFlagHasNoEffectOutsideGroups(): void
+    {
+        $harness = $this->createHarness('queuing/group-member-only-via-groups');
+        $playlist = $harness->entities->playlistForRef('promo');
+
+        self::assertCount(1, $playlist->getStandaloneScheduleItems());
+        self::assertTrue(
+            $harness->scheduler->isPlaylistScheduledToPlayNow(
+                $playlist,
+                CarbonImmutable::parse('2018-01-15T05:30:00+00:00'),
+                standalone: true
             )
         );
     }

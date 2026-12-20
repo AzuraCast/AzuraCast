@@ -1,0 +1,64 @@
+{
+  "description": "A sequential Once-Per-Hour (:58) group with the 'merge' backend option holds 'Opener' (180 s) and 'News Block', an unscheduled merged group of 'Headlines' (60 s, scheduled 22:02-22:30 UTC) and 'News Outro' (10 s). 'Headlines' is the first member of 'News Block', so it is checked at the time 'News Block' starts and gets no 15 s start tolerance of its own; only members behind other rows of their own block get it. This is a known limit of the current behaviour: in the 21:58:55 block, 'News Block' starts at 22:01:55, 5 s before the window of 'Headlines' opens, and 'Headlines' is left out, although a direct member of the hourly block starting at the same time would play. In the 21:59:00 block, 'News Block' starts at 22:02:00, when the window opens, and 'Headlines' plays.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "first-member-of-nested-block-5-seconds-before-window-skipped-without-start-tolerance",
+      "now": "2026-12-05T21:58:55+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "news-outro",
+              "media_ref": "mNewsOutro",
+              "playlist_chain_refs": [
+                "hourly",
+                "news-block",
+                "news-outro"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "first-member-of-nested-block-at-window-start-plays-member",
+      "now": "2026-12-05T21:59:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "headlines",
+              "media_ref": "mHeadlines",
+              "playlist_chain_refs": [
+                "hourly",
+                "news-block",
+                "headlines"
+              ]
+            },
+            {
+              "playlist_ref": "news-outro",
+              "media_ref": "mNewsOutro",
+              "playlist_chain_refs": [
+                "hourly",
+                "news-block",
+                "news-outro"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

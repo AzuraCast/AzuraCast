@@ -10,7 +10,6 @@ use FunctionalTester;
 class Api_Stations_RemotesCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function manageRemotes(FunctionalTester $I): void

@@ -5,6 +5,16 @@ release channel, you can take advantage of these new features and fixes.
 
 ## New Features/Changes
 
+## Code Quality/Technical Changes
+
+## Bug Fixes
+
+---
+
+# AzuraCast 0.24.2 (Dec 20, 2026)
+
+## New Features/Changes
+
 - **Play Only via Playlist Groups**: Schedule items of playlists that are members of a playlist group now have a "Play
   Only via Playlist Groups" option.
     - The playlist then only plays as part of its groups during that schedule.

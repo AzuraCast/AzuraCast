@@ -6,6 +6,7 @@ namespace App\Entity\Migration;
 
 use Doctrine\DBAL\Schema\Schema;
 
+#[\App\Entity\Attributes\StableMigration('0.24.2')]
 final class Version20261208220721 extends AbstractMigration
 {
     public function getDescription(): string

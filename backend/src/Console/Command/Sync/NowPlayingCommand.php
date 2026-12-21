@@ -64,8 +64,6 @@ final class NowPlayingCommand extends AbstractSyncRunnerCommand
     {
         $threshold = time() + $timeout;
 
-        $npMaxCurrentProcessesEnv = $this->environment->getNowPlayingMaxConcurrentProcesses();
-
         // Gate the Now Playing delay time between a reasonable minimum and maximum.
         $npDelayTime = max(
             min(
@@ -85,7 +83,8 @@ final class NowPlayingCommand extends AbstractSyncRunnerCommand
 
                 // If max current processes isn't specified, make it 1/3 of all stations, rounded up.
                 // Recalculated on every pass, so stations started while the worker runs are picked up.
-                $npMaxCurrentProcesses = $npMaxCurrentProcessesEnv ?? (int) ceil(count($stationsByUpdated) / 3);
+                $npMaxCurrentProcesses = $this->environment->getNowPlayingMaxConcurrentProcesses()
+                    ?? (int) ceil(count($stationsByUpdated) / 3);
 
                 // Ensure a process is running for every active station.
                 $npThreshold = time() - $npDelayTime - rand(0, 5);

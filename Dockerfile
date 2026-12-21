@@ -15,17 +15,12 @@ FROM ghcr.io/azuracast/azuracast.com:builtin@sha256:7727d0d23b7a5dc9252d66cda129
 #
 FROM ghcr.io/azuracast/icecast-ac:2026-11-30 AS icecast
 
-#
-# PHP Extension Installer build step
-#
-FROM mlocati/php-extension-installer AS php-extension-installer
-
 # ---
 
 FROM scratch AS dependencies
 
 # Add PHP extension installer tool
-COPY --from=php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+ADD --chmod=0755 https://github.com/mlocati/install-php-extensions/releases/latest/download/install-php-extensions /usr/local/bin/
 
 # Add MariaDB dependencies
 COPY --from=mariadb /usr/local/bin/healthcheck.sh /usr/local/bin/db_healthcheck.sh

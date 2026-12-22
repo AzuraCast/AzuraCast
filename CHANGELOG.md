@@ -11,6 +11,17 @@ release channel, you can take advantage of these new features and fixes.
 
 ---
 
+# AzuraCast 0.24.3 (Dec 22, 2026)
+
+This release is solely intended as a bugfix release to address a small but important bug affecting new installations.
+
+## Bug Fixes
+
+- Fixed an issue that prevents newly created stations from having their "Now Playing" data processed until the worker
+  process restarts (making a station appear offline for a few minutes).
+
+---
+
 # AzuraCast 0.24.2 (Dec 20, 2026)
 
 ## New Features/Changes

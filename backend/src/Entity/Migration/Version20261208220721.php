@@ -8,6 +8,7 @@ use App\Entity\Attributes\StableMigration;
 use Doctrine\DBAL\Schema\Schema;
 
 #[StableMigration('0.24.2')]
+#[StableMigration('0.24.3')]
 final class Version20261208220721 extends AbstractMigration
 {
     public function getDescription(): string

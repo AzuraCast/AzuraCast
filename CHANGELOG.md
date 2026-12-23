@@ -11,6 +11,8 @@ release channel, you can take advantage of these new features and fixes.
 
 - The link in "Reset Password" e-mails is now correctly an absolute link again.
 
+- Improve the enforcement of login token expiry.
+
 ---
 
 # AzuraCast 0.24.3 (Dec 22, 2026)

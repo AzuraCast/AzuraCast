@@ -73,4 +73,9 @@ final readonly class UserLoginToken implements SplitTokenEntityInterface, Identi
     {
         return $this->user;
     }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at <= time();
+    }
 }

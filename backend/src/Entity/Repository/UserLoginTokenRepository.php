@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity\Repository;
 
 use App\Entity\Enums\LoginTokenTypes;
+use App\Entity\Interfaces\SplitTokenEntityInterface;
 use App\Entity\User;
 use App\Entity\UserLoginToken;
 use App\Security\SplitToken;
@@ -15,6 +16,15 @@ use App\Security\SplitToken;
 final class UserLoginTokenRepository extends AbstractSplitTokenRepository
 {
     protected string $entityClass = UserLoginToken::class;
+
+    public function getValidEntity(string $identifier): ?SplitTokenEntityInterface
+    {
+        $record = $this->repository->find($identifier);
+
+        return $record instanceof UserLoginToken && !$record->isExpired()
+            ? $record
+            : null;
+    }
 
     /**
      * @return array{

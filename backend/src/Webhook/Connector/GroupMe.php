@@ -42,7 +42,7 @@ final class GroupMe extends AbstractConnector
 
         $apiUrl = Types::stringOrNull($config['api'], true);
         $apiUrl = (null !== $apiUrl)
-            ? $this->userUrlFilter->filterSensitiveUserUrl(rtrim($apiUrl, '/'))
+            ? rtrim($apiUrl, '/')
             : 'https://api.groupme.com/v3';
 
         $webhookUrl = $apiUrl . '/bots/post';
@@ -56,7 +56,7 @@ final class GroupMe extends AbstractConnector
                 'text' => $chunk,
             ];
 
-            $response = $this->httpClient->request(
+            $response = $this->userUrlHttpClient->request(
                 'POST',
                 $webhookUrl,
                 [

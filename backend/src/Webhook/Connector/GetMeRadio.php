@@ -43,7 +43,7 @@ final class GetMeRadio extends AbstractConnector
             'artist' => $np->now_playing?->song?->artist,
         ];
 
-        $response = $this->httpClient->get(
+        $response = $this->userUrlHttpClient->get(
             'https://services.getmeradio.com/api/song_update/',
             [
                 'query' => $messageBody,

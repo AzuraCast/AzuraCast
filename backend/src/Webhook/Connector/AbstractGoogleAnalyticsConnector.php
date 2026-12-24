@@ -5,20 +5,23 @@ declare(strict_types=1);
 namespace App\Webhook\Connector;
 
 use App\Entity\Repository\ListenerRepository;
+use App\Entity\Repository\SettingsRepository;
 use App\Entity\Station;
 use App\Entity\StationWebhook;
 use App\Nginx\CustomUrls;
 use App\Service\GuzzleFactory;
-use App\Utilities\UserUrlFilter;
 
 abstract class AbstractGoogleAnalyticsConnector extends AbstractConnector
 {
     public function __construct(
-        GuzzleFactory $httpFactory,
-        UserUrlFilter $userUrlFilter,
+        SettingsRepository $settingsRepository,
+        GuzzleFactory $guzzleFactory,
         protected readonly ListenerRepository $listenerRepo
     ) {
-        parent::__construct($httpFactory, $userUrlFilter);
+        parent::__construct(
+            settingsRepository: $settingsRepository,
+            guzzleFactory: $guzzleFactory
+        );
     }
 
     protected function webhookShouldTrigger(StationWebhook $webhook, array $triggers = []): bool

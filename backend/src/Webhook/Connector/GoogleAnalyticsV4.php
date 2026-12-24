@@ -38,7 +38,7 @@ final class GoogleAnalyticsV4 extends AbstractGoogleAnalyticsConnector
 
         // Build analytics
         $gaHttpClient = new Ga4HttpClient();
-        $gaHttpClient->setClient($this->httpClient);
+        $gaHttpClient->setClient($this->userUrlHttpClient);
 
         $ga4Service = new Service($apiSecret, $measurementId);
         $ga4Service->setHttpClient($gaHttpClient);

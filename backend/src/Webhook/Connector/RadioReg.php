@@ -51,8 +51,8 @@ final class RadioReg extends AbstractConnector
                 : '';
         }
 
-        $response = $this->httpClient->post(
-            $this->userUrlFilter->filterSensitiveUserUrl($config['webhookurl'], 'RadioReg Webhook URL'),
+        $response = $this->userUrlHttpClient->post(
+            $config['webhookurl'],
             [
                 'json' => $messageBody,
                 'headers' => [

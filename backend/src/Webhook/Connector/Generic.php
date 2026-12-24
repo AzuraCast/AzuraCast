@@ -23,12 +23,7 @@ final class Generic extends AbstractConnector
     ): void {
         $config = $webhook->config ?? [];
 
-        $webhookUrl = $this->userUrlFilter->filterSensitiveUserUrl(
-            $config['webhook_url'],
-            'Generic Webhook'
-        );
-
-        if (empty($webhookUrl)) {
+        if (empty($config['webhook_url'])) {
             throw $this->incompleteConfigException($webhook);
         }
 
@@ -48,7 +43,11 @@ final class Generic extends AbstractConnector
             ];
         }
 
-        $response = $this->httpClient->request('POST', $webhookUrl, $requestOptions);
+        $response = $this->userUrlHttpClient->request(
+            'POST',
+            $config['webhook_url'],
+            $requestOptions
+        );
 
         $this->logHttpResponse(
             $webhook,

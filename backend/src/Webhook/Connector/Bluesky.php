@@ -36,7 +36,7 @@ final class Bluesky extends AbstractSocialConnector
 
         $httpFactory = new HttpFactory();
         $httpComponentsManager = new HttpComponentsManager(
-            $this->httpClient,
+            $this->userUrlHttpClient,
             $httpFactory,
             $httpFactory,
             $httpFactory

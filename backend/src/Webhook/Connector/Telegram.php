@@ -43,7 +43,7 @@ final class Telegram extends AbstractConnector
 
         $apiUrl = Types::stringOrNull($config['api'], true);
         $apiUrl = (null !== $apiUrl)
-            ? $this->userUrlFilter->filterSensitiveUserUrl(rtrim($apiUrl, '/'), 'Webhook Custom API URL')
+            ? rtrim($apiUrl, '/')
             : 'https://api.telegram.org';
 
         $webhookUrl = $apiUrl . '/bot' . $botToken . '/sendMessage';
@@ -54,7 +54,7 @@ final class Telegram extends AbstractConnector
             'parse_mode' => Types::stringOrNull($config['parse_mode'], true) ?? 'Markdown', // Markdown or HTML
         ];
 
-        $response = $this->httpClient->request(
+        $response = $this->userUrlHttpClient->request(
             'POST',
             $webhookUrl,
             [

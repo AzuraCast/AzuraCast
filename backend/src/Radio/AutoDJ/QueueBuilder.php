@@ -12,6 +12,7 @@ use App\Entity\Enums\PlaylistOrders;
 use App\Entity\Enums\PlaylistRemoteTypes;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
+use App\Entity\Repository\SettingsRepository;
 use App\Entity\Repository\StationPlaylistMediaRepository;
 use App\Entity\Repository\StationPlaylistRepository;
 use App\Entity\Repository\StationQueueRepository;
@@ -25,7 +26,7 @@ use App\Entity\StationQueue;
 use App\Entity\StationRequest;
 use App\Event\Radio\BuildQueue;
 use App\Radio\PlaylistParser;
-use App\Utilities\UserUrlFilter;
+use App\Service\GuzzleFactory;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Doctrine\Common\Collections\Collection;
@@ -43,6 +44,8 @@ final class QueueBuilder implements EventSubscriberInterface
     use LoggerAwareTrait;
     use EntityManagerAwareTrait;
 
+    private readonly Client $userUrlHttpClient;
+
     public function __construct(
         private readonly Scheduler $scheduler,
         private readonly DuplicatePrevention $duplicatePrevention,
@@ -51,9 +54,14 @@ final class QueueBuilder implements EventSubscriberInterface
         private readonly StationPlaylistMediaRepository $spmRepo,
         private readonly StationRequestRepository $requestRepo,
         private readonly StationQueueRepository $queueRepo,
-        private readonly UserUrlFilter $userUrlFilter,
-        private readonly Client $httpClient
+        GuzzleFactory $guzzleFactory,
+        ?SettingsRepository $settingsRepository = null
     ) {
+        $filterUserUrls = $settingsRepository?->readSettings()->filter_local_user_urls ?? true;
+
+        $this->userUrlHttpClient = $filterUserUrls
+            ? $guzzleFactory->buildUserUrlClient(context: 'AutoDJ Queue Builder')
+            : $guzzleFactory->buildClient();
     }
 
     /**
@@ -1141,16 +1149,14 @@ final class QueueBuilder implements EventSubscriberInterface
         if (empty($mediaQueue)) {
             $mediaQueue = [];
 
-            $playlistRemoteUrl = $this->userUrlFilter->filterSensitiveUserUrl(
-                $playlist->remote_url,
-                'Playlist Remote URL'
-            );
+            $remoteUrl = $playlist->remote_url;
+            if (!empty($remoteUrl)) {
+                $httpResponse = $this->userUrlHttpClient->get($remoteUrl);
 
-            $httpResponse = $this->httpClient->get($playlistRemoteUrl);
-
-            $playlistRaw = $httpResponse->getBody()->getContents();
-            if (!empty($playlistRaw)) {
-                $mediaQueue = PlaylistParser::getSongs($playlistRaw);
+                $playlistRaw = $httpResponse->getBody()->getContents();
+                if (!empty($playlistRaw)) {
+                    $mediaQueue = PlaylistParser::getSongs($playlistRaw);
+                }
             }
         }
 

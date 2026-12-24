@@ -5,25 +5,43 @@ declare(strict_types=1);
 namespace App\Radio\Remote;
 
 use App\Container\EntityManagerAwareTrait;
-use App\Container\LoggerAwareTrait;
+use App\Entity\Repository\SettingsRepository;
 use App\Entity\StationRemote;
-use App\Utilities\UserUrlFilter;
+use App\Service\GuzzleFactory;
 use GuzzleHttp\Client;
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\HttpFactory;
 use NowPlaying\AdapterFactory;
 use NowPlaying\Enums\AdapterTypes;
 use NowPlaying\Result\Result;
+use Psr\Log\LoggerInterface;
 
 abstract class AbstractRemote
 {
-    use LoggerAwareTrait;
     use EntityManagerAwareTrait;
 
+    protected readonly Client $userUrlHttpClient;
+
+    protected readonly AdapterFactory $adapterFactory;
+
     public function __construct(
-        protected Client $httpClient,
-        protected AdapterFactory $adapterFactory,
-        protected UserUrlFilter $userUrlFilter
+        protected readonly LoggerInterface $logger,
+        SettingsRepository $settingsRepo,
+        GuzzleFactory $guzzleFactory
     ) {
+        $settings = $settingsRepo->readSettings();
+
+        $this->userUrlHttpClient = $settings->filter_local_user_urls
+            ? $guzzleFactory->buildUserUrlClient(context: 'Remote Relay')
+            : $guzzleFactory->buildClient();
+
+        $httpFactory = new HttpFactory();
+        $this->adapterFactory = new AdapterFactory(
+            $httpFactory,
+            $httpFactory,
+            $this->userUrlHttpClient,
+            $logger
+        );
     }
 
     public function getNowPlayingAsync(
@@ -32,14 +50,9 @@ abstract class AbstractRemote
     ): PromiseInterface {
         $adapterType = $this->getAdapterType();
 
-        $remoteUrl = $this->userUrlFilter->filterSensitiveUserUrl(
-            $remote->url,
-            'Remote Relay URL',
-        );
-
         $npAdapter = $this->adapterFactory->getAdapter(
             $adapterType,
-            $remoteUrl
+            $remote->url
         );
 
         $npAdapter->setAdminPassword($remote->admin_password);

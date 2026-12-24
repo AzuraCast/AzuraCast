@@ -8,17 +8,17 @@ use App\Cache\AzuraRelayCache;
 use App\Container\EnvironmentAwareTrait;
 use App\Container\SettingsAwareTrait;
 use App\Entity\Relay;
+use App\Entity\Repository\SettingsRepository;
 use App\Entity\StationRemote;
 use App\Nginx\CustomUrls;
-use App\Utilities\UserUrlFilter;
-use GuzzleHttp\Client;
+use App\Service\GuzzleFactory;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Uri;
 use InvalidArgumentException;
-use NowPlaying\AdapterFactory;
 use NowPlaying\Enums\AdapterTypes;
 use NowPlaying\Result\Result;
+use Psr\Log\LoggerInterface;
 
 final class AzuraRelay extends AbstractRemote
 {
@@ -26,12 +26,16 @@ final class AzuraRelay extends AbstractRemote
     use SettingsAwareTrait;
 
     public function __construct(
-        Client $httpClient,
-        AdapterFactory $adapterFactory,
-        UserUrlFilter $userUrlFilter,
+        LoggerInterface $logger,
+        SettingsRepository $settingsRepo,
+        GuzzleFactory $guzzleFactory,
         private readonly AzuraRelayCache $azuraRelayCache
     ) {
-        parent::__construct($httpClient, $adapterFactory, $userUrlFilter);
+        parent::__construct(
+            logger: $logger,
+            settingsRepo: $settingsRepo,
+            guzzleFactory: $guzzleFactory
+        );
     }
 
     public function getNowPlayingAsync(StationRemote $remote, bool $includeClients = false): PromiseInterface

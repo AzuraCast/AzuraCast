@@ -7,6 +7,9 @@ release channel, you can take advantage of these new features and fixes.
 
 ## Code Quality/Technical Changes
 
+- Backups can only use arbitrary file paths if they're started from the CLI (where it may be necessary to back up to a
+  non-storage-location place). If started from the web UI, you must supply a Storage Location.
+
 ## Bug Fixes
 
 - The link in "Reset Password" e-mails is now correctly an absolute link again.

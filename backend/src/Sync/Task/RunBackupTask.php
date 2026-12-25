@@ -10,7 +10,9 @@ use App\Entity\StationSchedule;
 use App\Message;
 use App\Utilities\Time;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 use Symfony\Component\Messenger\MessageBus;
+use Throwable;
 
 final class RunBackupTask extends AbstractTask
 {
@@ -37,17 +39,24 @@ final class RunBackupTask extends AbstractTask
         if ($message instanceof Message\BackupMessage) {
             $settings = $this->readSettings();
             $settings->updateBackupLastRun();
-
             $this->writeSettings($settings);
 
-            [$resultCode, $resultOutput] = $this->runBackup(
-                $message->path,
-                $message->excludeMedia,
-                $message->outputPath,
-                $message->storageLocationId
-            );
+            try {
+                if ($message->storageLocationId === null) {
+                    throw new RuntimeException('Non-CLI backups must have a storage location associated.');
+                }
 
-            $resultOutput = 'Exited with code ' . $resultCode . ":\n" . $resultOutput;
+                [$resultCode, $resultOutput] = $this->runBackup(
+                    $message->path,
+                    $message->excludeMedia,
+                    $message->outputPath,
+                    $message->storageLocationId
+                );
+
+                $resultOutput = 'Exited with code ' . $resultCode . ":\n" . $resultOutput;
+            } catch (Throwable $e) {
+                $resultOutput = 'Exception thrown: ' . $e->getMessage();
+            }
 
             $settings = $this->readSettings();
             $settings->backup_last_output = $resultOutput;

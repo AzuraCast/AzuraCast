@@ -170,6 +170,8 @@ final class View extends Engine
                     );
                 }
 
+                $this->globalProps->startOfWeek = $userObj->start_of_week;
+
                 $this->globalProps->user = new UserGlobals(
                     id: $userObj->id,
                     displayName: $userObj->getDisplayName(),

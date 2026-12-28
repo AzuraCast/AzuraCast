@@ -1821,6 +1821,7 @@ export interface VueAppGlobals {
     locale: string;
     localeShort: string;
     localeWithDashes: string;
+    startOfWeek: number | null;
     timeConfig: object | null;
     apiCsrf: string | null;
     dashboardProps: VueDashboardGlobals | null;
@@ -2974,6 +2975,8 @@ export type User = HasAutoIncrementId & {
     locale?: string | null;
     /** @example true */
     show_24_hour_time?: boolean | null;
+    /** @example true */
+    start_of_week?: number | null;
     /** @example "A1B2C3D4" */
     two_factor_secret?: string | null;
     /** @example 1609480800 */

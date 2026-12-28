@@ -9179,6 +9179,7 @@ components:
         - locale
         - localeShort
         - localeWithDashes
+        - startOfWeek
         - timeConfig
         - apiCsrf
         - dashboardProps
@@ -9192,6 +9193,9 @@ components:
           type: string
         localeWithDashes:
           type: string
+        startOfWeek:
+          type: integer
+          nullable: true
         timeConfig:
           type: object
           nullable: true
@@ -10965,6 +10969,10 @@ components:
               nullable: true
             show_24_hour_time:
               type: boolean
+              example: true
+              nullable: true
+            start_of_week:
+              type: integer
               example: true
               nullable: true
             two_factor_secret:

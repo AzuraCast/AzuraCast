@@ -32,6 +32,13 @@
                     tabindex="3"
                     :field="r$.show_24_hour_time"
                 />
+
+                <start-of-week-radios
+                    id="edit_form_start_of_week"
+                    class="mb-3"
+                    tabindex="3"
+                    :field="r$.start_of_week"
+                />
             </div>
             <div class="col-md-6">
                 <form-group-multi-check
@@ -51,6 +58,7 @@
 <script setup lang="ts">
 import { email, required } from "@regle/rules";
 import { computed, ref, useTemplateRef } from "vue";
+import StartOfWeekRadios from "~/components/Account/StartOfWeekRadios.vue";
 import TimeRadios from "~/components/Account/TimeRadios.vue";
 import ModalForm from "~/components/Common/ModalForm.vue";
 import { useNotify } from "~/components/Common/Toasts/useNotify.ts";
@@ -81,6 +89,7 @@ type AccountRow = {
     email: string | null;
     locale: string | null;
     show_24_hour_time: boolean | null;
+    start_of_week: number | null;
 };
 
 const form = ref<AccountRow>({
@@ -88,6 +97,7 @@ const form = ref<AccountRow>({
     email: "",
     locale: "default",
     show_24_hour_time: false,
+    start_of_week: null,
 });
 
 const { r$ } = useAppRegle(
@@ -97,6 +107,7 @@ const { r$ } = useAppRegle(
         email: { required, email },
         locale: { required },
         show_24_hour_time: {},
+        start_of_week: {},
     },
     {},
 );

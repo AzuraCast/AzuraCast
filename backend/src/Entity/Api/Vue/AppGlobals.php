@@ -22,6 +22,8 @@ final class AppGlobals
         #[OA\Property]
         public string $localeWithDashes = 'en-US',
         #[OA\Property]
+        public ?int $startOfWeek = null,
+        #[OA\Property]
         public ?object $timeConfig = null,
         #[OA\Property]
         public ?string $apiCsrf = null,

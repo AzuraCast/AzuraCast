@@ -22,5 +22,4 @@ final class Version20261228202601 extends AbstractMigration
     {
         $this->addSql('ALTER TABLE users DROP start_of_week');
     }
-
 }

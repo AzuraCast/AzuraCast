@@ -133,6 +133,7 @@ export enum StationPermissions {
     RemoteRelays = "manage station remotes",
     Media = "manage station media",
     DeleteMedia = "delete station media",
+    Sftp = "manage station sftp users",
     Automation = "manage station automation",
     WebHooks = "manage station web hooks",
     Podcasts = "manage station podcasts",

@@ -464,7 +464,7 @@ return static function (RouteCollectorProxy $group) {
                             );
                         }
                     )->add(new Middleware\StationSupportsFeature(StationFeatures::Sftp))
-                        ->add(new Middleware\Permissions(StationPermissions::Media, true));
+                        ->add(new Middleware\Permissions(StationPermissions::Sftp, true));
 
                     // Mount Points
                     $group->group(

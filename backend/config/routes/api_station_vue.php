@@ -30,7 +30,7 @@ return static function (RouteCollectorProxy $app) {
         $group->get('/sftp_users', Controller\Api\Stations\Vue\SftpUsersAction::class)
             ->setName('api:vue:stations:sftp_users:index')
             ->add(new Middleware\StationSupportsFeature(StationFeatures::Sftp))
-            ->add(new Middleware\Permissions(StationPermissions::Media, true));
+            ->add(new Middleware\Permissions(StationPermissions::Sftp, true));
 
         $group->get('/streamers', Controller\Api\Stations\Vue\StreamersAction::class)
             ->setName('api:vue:stations:streamers:index')

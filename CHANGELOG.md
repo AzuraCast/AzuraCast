@@ -7,6 +7,10 @@ release channel, you can take advantage of these new features and fixes.
 
 ## Code Quality/Technical Changes
 
+- A new permission, "Manage Station SFTP Users", has been created that is separate from the "Manage Station Media" and
+  "Delete Station Media" permission. Existing users who have been granted the "Delete Station Media" permission are
+  automatically added to the SFTP users group, as they previously had access to that functionality.
+
 - Backups can only use arbitrary file paths if they're started from the CLI (where it may be necessary to back up to a
   non-storage-location place). If started from the web UI, you must supply a Storage Location.
 

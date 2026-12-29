@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Doctrine;
 
+use App\Entity\Attributes\AuditCustomize;
+use App\Entity\Attributes\AuditIgnore;
+use App\Entity\Attributes\AuditRedact;
 use JsonSerializable;
 use ReflectionClass;
 use ReflectionProperty;
@@ -132,5 +135,54 @@ abstract class AbstractArrayEntity implements JsonSerializable, DenormalizableIn
         }
 
         return $arrayEntity->toArray(true);
+    }
+
+    /**
+     * Filter sub-values to respect auditlog attributes.
+     *
+     * @param mixed $rawValue
+     * @return mixed
+     */
+    public static function auditLog(
+        mixed $rawValue
+    ): mixed {
+        if (!is_array($rawValue)) {
+            return $rawValue;
+        }
+
+        $reflClass = new ReflectionClass(static::class);
+
+        $newValue = [];
+        foreach ($rawValue as $key => $value) {
+            if ($reflClass->hasProperty($key)) {
+                $reflProp = $reflClass->getProperty($key);
+
+                $ignoreAttr = $reflProp->getAttributes(AuditIgnore::class);
+                if (!empty($ignoreAttr)) {
+                    continue;
+                }
+
+                $redactAttr = $reflProp->getAttributes(AuditRedact::class);
+                if (!empty($redactAttr)) {
+                    $newValue[$key] = '(REDACTED)';
+                    continue;
+                }
+
+                // If the property specifies a custom audit formatter, use it.
+                $customizeAttr = $reflProp->getAttributes(AuditCustomize::class);
+                if (!empty($customizeAttr)) {
+                    $customizeAttr = $customizeAttr[0];
+                    /** @var AuditCustomize $customizeObj */
+                    $customizeObj = $customizeAttr->newInstance();
+
+                    $newValue[$key] = $customizeObj->getValue($value);
+                    continue;
+                }
+            }
+
+            $newValue[$key] = $value;
+        }
+
+        return $newValue;
     }
 }

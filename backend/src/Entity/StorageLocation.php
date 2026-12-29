@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Entity\Attributes\AuditRedact;
 use App\Entity\Enums\StorageLocationAdapters;
 use App\Entity\Enums\StorageLocationTypes;
 use App\Entity\Interfaces\IdentifiableEntityInterface;
@@ -66,7 +67,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The credential key for S3 adapters.',
             example: 'your-key-here'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $s3CredentialKey = null {
         set => $this->truncateNullableString($value);
@@ -77,7 +79,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The credential secret for S3 adapters.',
             example: 'your-secret-here'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $s3CredentialSecret = null {
         set => $this->truncateNullableString($value);
@@ -110,7 +113,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The S3 bucket name for S3 adapters.',
             example: 'your-bucket-name'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $s3Bucket = null {
         set => $this->truncateNullableString($value);
@@ -121,7 +125,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The optional custom S3 endpoint S3 adapters.',
             example: 'https://your-region.digitaloceanspaces.com'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $s3Endpoint = null {
         set => $this->truncateNullableString($value);
@@ -138,7 +143,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The optional Dropbox App Key.',
             example: ''
-        )
+        ),
+        AuditRedact
     ]
     public ?string $dropboxAppKey = null {
         set => $this->truncateNullableString($value, 50);
@@ -149,7 +155,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The optional Dropbox App Secret.',
             example: ''
-        )
+        ),
+        AuditRedact
     ]
     public ?string $dropboxAppSecret = null {
         set => $this->truncateNullableString($value, 150);
@@ -160,7 +167,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The optional Dropbox Auth Token.',
             example: ''
-        )
+        ),
+        AuditRedact
     ]
     public ?string $dropboxAuthToken = null {
         set => $this->truncateNullableString($value);
@@ -187,7 +195,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The username for SFTP adapters',
             example: 'root'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $sftpUsername = null {
         set => $this->truncateNullableString($value);
@@ -198,7 +207,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         OA\Property(
             description: 'The password for SFTP adapters',
             example: 'abc123'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $sftpPassword = null {
         set => $this->truncateNullableString($value);
@@ -217,7 +227,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         ORM\Column(name: 'sftp_private_key', type: 'text', nullable: true),
         OA\Property(
             description: 'The private key for SFTP adapters'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $sftpPrivateKey = null;
 
@@ -225,7 +236,8 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         ORM\Column(name: 'sftp_private_key_pass_phrase', length: 255, nullable: true),
         OA\Property(
             description: 'The private key pass phrase for SFTP adapters'
-        )
+        ),
+        AuditRedact
     ]
     public ?string $sftpPrivateKeyPassPhrase = null {
         set => $this->truncateNullableString($value);

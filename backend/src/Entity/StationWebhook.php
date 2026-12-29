@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Entity\Attributes\AuditCustomize;
 use App\Utilities\Types;
 use App\Webhook\Enums\WebhookTriggers;
 use App\Webhook\Enums\WebhookTypes;
@@ -87,7 +88,8 @@ final class StationWebhook implements
             type: "array",
             items: new OA\Items()
         ),
-        ORM\Column(type: 'json', nullable: true)
+        ORM\Column(type: 'json', nullable: true),
+        AuditCustomize([self::class, 'auditLogConfig'])
     ]
     public ?array $config = null;
 
@@ -153,5 +155,35 @@ final class StationWebhook implements
     public function __clone()
     {
         $this->metadata = null;
+    }
+
+    public static function auditLogConfig(
+        mixed $rawValue
+    ): mixed {
+        if (!is_array($rawValue)) {
+            return $rawValue;
+        }
+
+        // Keys from various webhook configs that should be redacted.
+        $redactableKeys = [
+            'app_password',
+            'token',
+            'api_secret',
+            'access_token',
+            'apikey',
+            'bot_token',
+            'partner_key',
+        ];
+
+        $newValue = [];
+        foreach ($rawValue as $key => $value) {
+            if (in_array($key, $redactableKeys, true)) {
+                $newValue[$key] = '(REDACTED)';
+            } else {
+                $newValue[$key] = $value;
+            }
+        }
+
+        return $newValue;
     }
 }

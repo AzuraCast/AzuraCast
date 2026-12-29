@@ -2,7 +2,7 @@
 set -e
 set -x
 
-export DOCKERIZE_VERSION=0.9.3
+export DOCKERIZE_VERSION=0.17.1
 
 mkdir -p /tmp/dockerize
 cd /tmp/dockerize

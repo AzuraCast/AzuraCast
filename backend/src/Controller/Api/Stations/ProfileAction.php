@@ -63,6 +63,8 @@ final readonly class ProfileAction implements SingleActionInterface
         $apiResponse->services = new StationServiceStatus(
             backendRunning: null !== $backend && $backend->isRunning($station),
             frontendRunning: null !== $frontend && $frontend->isRunning($station),
+            stationHasStarted: $station->has_started,
+            stationNeedsRestart: $station->needs_restart,
         );
 
         $apiResponse->schedule = $this->scheduleRepo->getUpcomingSchedule($station);

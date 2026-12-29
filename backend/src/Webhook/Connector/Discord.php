@@ -77,12 +77,7 @@ final class Discord extends AbstractConnector
     ): void {
         $config = $webhook->config ?? [];
 
-        $webhookUrl = $this->userUrlFilter->filterSensitiveUserUrl(
-            $config['webhook_url'],
-            'Discord Webhook'
-        );
-
-        if (empty($webhookUrl)) {
+        if (empty($config['webhook_url'])) {
             throw $this->incompleteConfigException($webhook);
         }
 
@@ -153,9 +148,9 @@ final class Discord extends AbstractConnector
         // Dispatch webhook
         $this->logger->debug('Dispatching Discord webhook...');
 
-        $response = $this->httpClient->request(
+        $response = $this->userUrlHttpClient->request(
             'POST',
-            $webhookUrl,
+            $config['webhook_url'],
             [
                 RequestOptions::HEADERS => [
                     'Content-Type' => 'application/json',

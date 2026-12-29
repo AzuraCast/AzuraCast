@@ -1,0 +1,66 @@
+{
+  "description": "A member with two schedule items: 08:00-10:00 with Loop Once and 09:00-20:00 with play_only_via_groups. It plays on its own only through the first item. Once the Loop Once item has finished its loop, the overlapping group-only item must not let the member play on its own. Inside the group window (14:00-15:00) it plays via the group through the group-only item.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "own-item-plays-standalone",
+      "now": "2018-01-15T08:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "ads",
+          "media_ref": "mAds",
+          "playlist_chain_refs": []
+        }
+      ]
+    },
+    {
+      "name": "finished-loop-once-item-does-not-fall-back-to-group-only-item",
+      "now": "2018-01-15T09:30:00+00:00",
+      "runtime": {
+        "playlists": {
+          "ads": {
+            "played_at": "2018-01-15T08:20:00+00:00"
+          }
+        },
+        "playlist_media": {
+          "ads:mAds": {
+            "is_queued": false
+          }
+        }
+      },
+      "expect_sequence": [
+        {
+          "mode": "none"
+        }
+      ]
+    },
+    {
+      "name": "group-only-item-does-not-play-standalone",
+      "now": "2018-01-15T12:00:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "none"
+        }
+      ]
+    },
+    {
+      "name": "group-only-item-plays-via-group",
+      "now": "2018-01-15T14:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "ads",
+          "media_ref": "mAds",
+          "playlist_chain_refs": [
+            "grp",
+            "ads"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Entity\Api\ResolvableUrl;
+use App\Entity\Attributes\AuditRedact;
 use App\Radio\Backend\Liquidsoap\EncodableInterface;
 use App\Radio\Backend\Liquidsoap\EncodingFormat;
 use App\Radio\Backend\Liquidsoap\OutputtableInterface;
@@ -139,7 +140,8 @@ final class StationRemote implements
 
     #[
         ORM\Column(length: 255, nullable: false),
-        OA\Property(example: 'https://custom-url.example.com')
+        OA\Property(example: 'https://custom-url.example.com'),
+        AuditRedact
     ]
     public string $url = '' {
         set {
@@ -174,7 +176,8 @@ final class StationRemote implements
 
     #[
         ORM\Column(length: 100, nullable: true),
-        OA\Property(example: 'password')
+        OA\Property(example: 'password'),
+        AuditRedact
     ]
     public ?string $admin_password = null {
         set => $this->truncateNullableString($value, 100);
@@ -213,7 +216,8 @@ final class StationRemote implements
 
     #[
         ORM\Column(length: 100, nullable: true),
-        OA\Property(example: 'password')
+        OA\Property(example: 'password'),
+        AuditRedact
     ]
     public ?string $source_password = null {
         set => $this->truncateNullableString($value, 100);

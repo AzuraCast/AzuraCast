@@ -63,12 +63,13 @@ final class StationStreamer implements
     ]
     public string $streamer_username {
         set => $this->truncateString($value, 50);
+        get => str_replace(["/", "\\"], ["", ""], $this->streamer_username);
     }
 
     #[
         OA\Property(example: ""),
         ORM\Column(length: 255),
-        Attributes\AuditIgnore
+        Attributes\AuditRedact
     ]
     public string $streamer_password {
         // @phpstan-ignore propertyGetHook.noRead

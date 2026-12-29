@@ -194,6 +194,7 @@
             </div>
 
             <button
+                v-if="userAllowedForStation(StationPermissions.DeleteMedia)"
                 type="button"
                 class="btn btn-sm btn-danger"
                 :disabled="!hasSelectedItems"
@@ -232,7 +233,11 @@ import {
     MediaInitialPlaylist,
     MediaSelectedItems,
 } from "~/components/Stations/Media.vue";
-import { ApiStationMediaPlaylist } from "~/entities/ApiInterfaces";
+import {
+    ApiStationMediaPlaylist,
+    StationPermissions,
+} from "~/entities/ApiInterfaces";
+import { useUserAllowedForStation } from "~/functions/useUserallowedForStation.ts";
 import { useAxios } from "~/vendor/axios";
 import { useTranslate } from "~/vendor/gettext";
 import IconIcClearAll from "~icons/ic/baseline-clear-all";
@@ -255,6 +260,8 @@ const emit = defineEmits<{
     (e: "move-files"): void;
     (e: "create-directory"): void;
 }>();
+
+const { userAllowedForStation } = useUserAllowedForStation();
 
 const selectedItems = toRef(props, "selectedItems");
 

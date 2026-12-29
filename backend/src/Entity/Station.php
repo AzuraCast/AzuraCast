@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Doctrine\AbstractArrayEntity;
+use App\Entity\Attributes\AuditCustomize;
 use App\Entity\Enums\StorageLocationAdapters;
 use App\Entity\Enums\StorageLocationTypes;
 use App\Entity\Interfaces\EntityGroupsInterface;
@@ -126,7 +127,10 @@ final class Station implements Stringable, IdentifiableEntityInterface
     /**
      * @var ConfigData|null
      */
-    #[ORM\Column(name: 'frontend_config', type: 'json', nullable: true)]
+    #[
+        ORM\Column(name: 'frontend_config', type: 'json', nullable: true),
+        AuditCustomize([StationFrontendConfiguration::class, 'auditLog'])
+    ]
     private ?array $frontend_config_raw = null;
 
     #[
@@ -161,7 +165,10 @@ final class Station implements Stringable, IdentifiableEntityInterface
     /**
      * @var ConfigData|null
      */
-    #[ORM\Column(name: 'backend_config', type: 'json', nullable: true)]
+    #[
+        ORM\Column(name: 'backend_config', type: 'json', nullable: true),
+        AuditCustomize([StationBackendConfiguration::class, 'auditLog'])
+    ]
     private ?array $backend_config_raw = null;
 
     #[
@@ -222,13 +229,21 @@ final class Station implements Stringable, IdentifiableEntityInterface
     public function getFilteredPasswords(): array
     {
         $frontendConfig = $this->frontend_config;
-        return array_filter([
+
+        $passwords = [
             $this->adapter_api_key,
             $frontendConfig->admin_pw,
             $frontendConfig->relay_pw,
             $frontendConfig->source_pw,
             $frontendConfig->streamer_pw,
-        ]);
+        ];
+
+        foreach($this->remotes as $remote) {
+            $passwords[] = $remote->admin_password;
+            $passwords[] = $remote->source_password;
+        }
+
+        return array_filter($passwords);
     }
 
     #[
@@ -515,7 +530,10 @@ final class Station implements Stringable, IdentifiableEntityInterface
     /**
      * @var ConfigData|null
      */
-    #[ORM\Column(name: 'branding_config', type: 'json', nullable: true)]
+    #[
+        ORM\Column(name: 'branding_config', type: 'json', nullable: true),
+        AuditCustomize([StationBrandingConfiguration::class, 'auditLog'])
+    ]
     private ?array $branding_config_raw = null;
 
     #[

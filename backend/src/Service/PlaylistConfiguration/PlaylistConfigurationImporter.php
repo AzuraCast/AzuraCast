@@ -323,6 +323,7 @@ final class PlaylistConfigurationImporter
             $schedule->prevent_requests = $scheduleEntry->preventRequests;
             $schedule->reset_queue_at_start = $scheduleEntry->resetQueueAtStart;
             $schedule->reset_queue_recursive = $scheduleEntry->resetQueueRecursive;
+            $schedule->play_only_via_groups = $scheduleEntry->playOnlyViaGroups;
 
             $this->em->persist($schedule);
 

@@ -58,6 +58,8 @@ const blankServices: StationProfileRequired = {
     services: {
         backendRunning: false,
         frontendRunning: false,
+        stationHasStarted: false,
+        stationNeedsRestart: false,
     },
     schedule: [],
 };

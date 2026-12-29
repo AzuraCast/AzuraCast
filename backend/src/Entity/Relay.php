@@ -8,9 +8,11 @@ use App\Entity\Interfaces\IdentifiableEntityInterface;
 use App\OpenApi;
 use App\Utilities\Time;
 use DateTimeImmutable;
+use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use JsonSerializable;
 use OpenApi\Attributes as OA;
 
 #[
@@ -19,7 +21,7 @@ use OpenApi\Attributes as OA;
     ORM\Table(name: 'relays'),
     ORM\HasLifecycleCallbacks
 ]
-final class Relay implements IdentifiableEntityInterface
+final class Relay implements IdentifiableEntityInterface, JsonSerializable
 {
     use Traits\HasAutoIncrementId;
     use Traits\TruncateStrings;
@@ -95,5 +97,17 @@ final class Relay implements IdentifiableEntityInterface
     public function __clone(): void
     {
         $this->remotes = new ArrayCollection();
+    }
+
+    public function jsonSerialize(): array
+    {
+        return [
+            'base_url' => $this->base_url,
+            'creator' => $this->creator,
+            'name' => $this->name,
+            'is_visible_on_public_pages' => $this->is_visible_on_public_pages,
+            'created_at' => $this->created_at->format(DateTimeInterface::ATOM),
+            'updated_at' => $this->updated_at->format(DateTimeInterface::ATOM),
+        ];
     }
 }

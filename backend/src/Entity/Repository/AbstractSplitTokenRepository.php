@@ -24,14 +24,16 @@ abstract class AbstractSplitTokenRepository extends Repository
     {
         $userSuppliedToken = SplitToken::fromKeyString($key);
 
-        $tokenEntity = $this->repository->find($userSuppliedToken->identifier);
+        $tokenEntity = $this->getValidEntity($userSuppliedToken->identifier);
 
-        if ($tokenEntity instanceof SplitTokenEntityInterface) {
-            return ($tokenEntity->verify($userSuppliedToken))
-                ? $tokenEntity
-                : null;
-        }
-
-        return null;
+        return $tokenEntity === null || !$tokenEntity->verify($userSuppliedToken)
+            ? null
+            : $tokenEntity;
     }
+
+    /**
+     * @param string $identifier
+     * @return TEntity|null
+     */
+    abstract public function getValidEntity(string $identifier): ?SplitTokenEntityInterface;
 }

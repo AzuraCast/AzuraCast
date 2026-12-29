@@ -43,6 +43,7 @@ abstract class AbstractStationApiCrudController extends AbstractApiCrudControlle
             $data,
             null,
             [
+                ...$this->getContext($request),
                 AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS => [
                     $this->entityClass => [
                         'station' => $request->getStation(),

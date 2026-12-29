@@ -1,0 +1,81 @@
+{
+  "description": "A member (Once per 60 Minutes) whose only schedule item (08:00-20:00) has play_only_via_groups set never plays on its own. It still plays via its group (10:00-12:00, 21:00-22:00) while the item is active. The flagged item still limits when the member can play inside the group, so at 21:30 the group skips it and plays its other member. A flagged item of a playlist that is not a group member has no effect.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "before-group-window-member-does-not-play-standalone",
+      "now": "2018-01-15T09:00:00+00:00",
+      "expect_should_play": {
+        "daytime": false,
+        "ads": true
+      },
+      "expect_sequence": [
+        {
+          "mode": "none"
+        }
+      ]
+    },
+    {
+      "name": "inside-group-window-member-plays-via-group",
+      "now": "2018-01-15T11:00:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "ads",
+          "media_ref": "mAds",
+          "playlist_chain_refs": [
+            "daytime",
+            "ads"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "after-group-window-member-does-not-play-standalone",
+      "now": "2018-01-15T13:00:00+00:00",
+      "expect_should_play": {
+        "daytime": false,
+        "ads": true
+      },
+      "expect_sequence": [
+        {
+          "mode": "none"
+        }
+      ]
+    },
+    {
+      "name": "group-skips-member-outside-its-group-only-item",
+      "now": "2018-01-15T21:30:00+00:00",
+      "expect_should_play": {
+        "daytime": true,
+        "ads": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "music",
+          "media_ref": "mMusic",
+          "playlist_chain_refs": [
+            "daytime",
+            "music"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "flag-has-no-effect-outside-groups",
+      "now": "2018-01-15T05:30:00+00:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "promo",
+          "media_ref": "mPromo",
+          "playlist_chain_refs": []
+        }
+      ]
+    }
+  ]
+}

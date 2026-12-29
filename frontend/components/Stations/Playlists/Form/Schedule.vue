@@ -19,6 +19,7 @@
             :key="index"
             v-model:row="scheduleItems[index]"
             :index="index"
+            :is-group-member="isGroupMember"
             @remove="remove(index)"
         />
 
@@ -43,6 +44,10 @@ import FormMarkup from "~/components/Form/FormMarkup.vue";
 import PlaylistsFormScheduleRow from "~/components/Stations/Playlists/Form/ScheduleRow.vue";
 import IconIcAdd from "~icons/ic/baseline-add";
 
+defineProps<{
+    isGroupMember: boolean;
+}>();
+
 const scheduleItems = defineModel<Array<any>>("scheduleItems", {
     default: () => [],
 });
@@ -58,6 +63,7 @@ const add = () => {
         prevent_requests: false,
         reset_queue_at_start: false,
         reset_queue_recursive: false,
+        play_only_via_groups: false,
     });
 };
 

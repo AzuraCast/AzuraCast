@@ -321,7 +321,9 @@ final class StationPlaylist implements
      */
     public function isRequestable(): bool
     {
-        return ($this->is_enabled && $this->include_in_requests);
+        return $this->is_enabled
+            && $this->include_in_requests
+            && $this->source === PlaylistSources::Songs;
     }
 
     /**
@@ -353,6 +355,20 @@ final class StationPlaylist implements
 
         // Remote stream playlists aren't supported by the AzuraCast AutoDJ.
         return PlaylistRemoteTypes::Playlist === $this->remote_type;
+    }
+
+    /**
+     * @return Collection<int, StationSchedule>
+     */
+    public function getStandaloneScheduleItems(): Collection
+    {
+        if ($this->playlist_groups->count() === 0) {
+            return $this->schedule_items;
+        }
+
+        return $this->schedule_items->filter(
+            static fn(StationSchedule $scheduleItem): bool => !$scheduleItem->play_only_via_groups
+        );
     }
 
     public function __clone()

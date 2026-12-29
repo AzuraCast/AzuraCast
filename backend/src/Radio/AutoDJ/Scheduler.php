@@ -6,6 +6,8 @@ namespace App\Radio\AutoDJ;
 
 use App\Container\EntityManagerAwareTrait;
 use App\Container\LoggerAwareTrait;
+use App\Entity\Enums\PlaylistGroupAllowedRequests;
+use App\Entity\Enums\PlaylistOrders;
 use App\Entity\Enums\PlaylistSources;
 use App\Entity\Enums\PlaylistTypes;
 use App\Entity\Repository\StationPlaylistMediaRepository;
@@ -13,6 +15,7 @@ use App\Entity\Repository\StationPlaylistRepository;
 use App\Entity\Repository\StationQueueRepository;
 use App\Entity\Station;
 use App\Entity\StationPlaylist;
+use App\Entity\StationPlaylistGroup;
 use App\Entity\StationSchedule;
 use App\Entity\StationStreamer;
 use App\Utilities\DateRange;
@@ -40,7 +43,8 @@ final class Scheduler
 
     public function shouldPlaylistPlayNow(
         StationPlaylist $playlist,
-        ?DateTimeImmutable $now = null
+        ?DateTimeImmutable $now = null,
+        bool $standalone = false
     ): bool {
         $this->logger->pushProcessor(
             function (LogRecord $record) use ($playlist) {
@@ -54,7 +58,7 @@ final class Scheduler
 
         $now ??= Time::nowUtc();
 
-        if (!$this->isPlaylistScheduledToPlayNow($playlist, $now)) {
+        if (!$this->isPlaylistScheduledToPlayNow($playlist, $now, standalone: $standalone)) {
             $this->logger->debug('Playlist is not scheduled to play now.');
             $this->logger->popProcessor();
             return false;
@@ -113,11 +117,20 @@ final class Scheduler
         return $shouldPlay;
     }
 
+    /**
+     * @param bool $standalone Only count a group member's standalone schedule items, and only while no ancestor
+     *                         group's schedule covers it.
+     */
     public function isPlaylistScheduledToPlayNow(
         StationPlaylist $playlist,
         DateTimeImmutable $now,
-        bool $excludeSpecialRules = false
+        bool $excludeSpecialRules = false,
+        bool $standalone = false
     ): bool {
+        if ($standalone && $playlist->playlist_groups->count() > 0) {
+            return $this->isMemberScheduledToPlayStandaloneNow($playlist, $now, $excludeSpecialRules);
+        }
+
         $scheduleItems = $playlist->schedule_items;
 
         if (0 === $scheduleItems->count()) {
@@ -146,8 +159,28 @@ final class Scheduler
     ): CarbonImmutable {
         $expectedPlayTime = CarbonImmutable::instance($expectedPlayTime);
         $toleratedPlayTime = $expectedPlayTime->addSeconds(self::SCHEDULE_START_TOLERANCE_SECONDS);
+        $stationTz = $station->getTimezoneObject();
 
-        return $this->isScheduleStartingBetween($station, $expectedPlayTime, $toleratedPlayTime)
+        return $this->isScheduleStartingBetween(
+            $station->playlists,
+            $stationTz,
+            $expectedPlayTime,
+            $toleratedPlayTime
+        ) ? $toleratedPlayTime : $expectedPlayTime;
+    }
+
+    /**
+     * Applies the start tolerance only if one of the playlist's own schedule windows starts within it.
+     */
+    public function applyPlaylistScheduleStartTolerance(
+        StationPlaylist $playlist,
+        DateTimeImmutable $expectedPlayTime
+    ): CarbonImmutable {
+        $expectedPlayTime = CarbonImmutable::instance($expectedPlayTime);
+        $toleratedPlayTime = $expectedPlayTime->addSeconds(self::SCHEDULE_START_TOLERANCE_SECONDS);
+        $stationTz = $playlist->station->getTimezoneObject();
+
+        return $this->isScheduleStartingBetween([$playlist], $stationTz, $expectedPlayTime, $toleratedPlayTime)
             ? $toleratedPlayTime
             : $expectedPlayTime;
     }
@@ -216,6 +249,421 @@ final class Scheduler
 
         foreach ($group->playlist_groups as $spg) {
             if ($this->isGroupChainActiveAt($spg->playlist_group, $now, $visitedIdsInChain)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Only checks schedule windows.
+     *
+     * @return StationPlaylist[]
+     */
+    public function getRequestablePlaylists(
+        Station $station,
+        DateTimeImmutable $now
+    ): array {
+        $requestablePlaylistsInSchedule = array_values(array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->isRequestable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+        ));
+
+        // If requests only play through Request Queue playlists, groups don't matter.
+        if ($station->requests_only_via_playlists) {
+            return $requestablePlaylistsInSchedule;
+        }
+
+        $playableRequestQueuePlaylists = array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Requests
+                && $playlist->isPlayable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true)
+                && $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
+        );
+
+        // Request Queue playlists play requests for any track, regardless of groups
+        if (
+            array_any(
+                $playableRequestQueuePlaylists,
+                fn(StationPlaylist $playlist): bool => $this->canRequestQueuePlaylistTakeRequestsNow($playlist, $now)
+            )
+        ) {
+            return $requestablePlaylistsInSchedule;
+        }
+
+        // If "none" slots or scheduled playlists hold all of them back, no request can play
+        if ($playableRequestQueuePlaylists !== []) {
+            return [];
+        }
+
+        // While a schedule item blocks the global queue, no request can play either
+        if ($this->isGlobalRequestQueueBlockedBySchedule($station, $now, scheduleOnly: true)) {
+            return [];
+        }
+
+        // Scheduled groups playing on their own only let the global queue play requests their slots permit
+        $standaloneScheduledGroups = array_filter(
+            $station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->source === PlaylistSources::Playlists
+                && $playlist->type === PlaylistTypes::Standard
+                && $playlist->is_enabled
+                && $playlist->schedule_items->count() > 0
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true, standalone: true)
+        );
+
+        return array_values(array_filter(
+            $requestablePlaylistsInSchedule,
+            fn(StationPlaylist $playlist): bool => $this->canPlaylistTakeRequestsThroughGroupsNow($playlist, $now)
+                && array_all(
+                    $standaloneScheduledGroups,
+                    fn(StationPlaylist $group): bool => $this->doesGroupPermitRequestsFor($group, $playlist, $now)
+                )
+        ));
+    }
+
+    private function canPlaylistTakeRequestsThroughGroupsNow(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now
+    ): bool {
+        return $this->isPlaylistReachableInHierarchy($playlist, $now, scheduleOnly: true)
+            && !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true);
+    }
+
+    /**
+     * @param int[] $visitedIds
+     */
+    private function doesGroupPermitRequestsFor(
+        StationPlaylist $group,
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        array $visitedIds = []
+    ): bool {
+        $visitedIds[] = $group->id;
+
+        $slots = [];
+        foreach ($group->playlists as $slot) {
+            $member = $slot->playlist;
+
+            if (!$member->is_enabled || in_array($member->id, $visitedIds, true)) {
+                continue;
+            }
+
+            if ($member->type === PlaylistTypes::Advanced) {
+                continue;
+            }
+
+            if (
+                $group->order === PlaylistOrders::Random
+                && $member->type !== PlaylistTypes::Standard
+            ) {
+                continue;
+            }
+
+            if (!$this->isPlaylistScheduledToPlayNow($member, $now, excludeSpecialRules: true)) {
+                continue;
+            }
+
+            $slots[] = $slot;
+        }
+
+        $doesSlotPermit = fn(StationPlaylistGroup $slot): bool => $this->doesSlotPermitRequestsFor(
+            $slot,
+            $playlist,
+            $now,
+            $visitedIds
+        );
+
+        // Random groups can play any member next, so every slot has to permit the playlist
+        // Sequential and shuffle groups play every member in turn, so one slot that permits it is enough
+        return $group->order === PlaylistOrders::Random
+            ? array_all($slots, $doesSlotPermit)
+            : $slots === [] || array_any($slots, $doesSlotPermit);
+    }
+
+    /**
+     * @param int[] $visitedIds
+     */
+    private function doesSlotPermitRequestsFor(
+        StationPlaylistGroup $slot,
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        array $visitedIds
+    ): bool {
+        $isPermitted = match ($slot->allowed_requests) {
+            PlaylistGroupAllowedRequests::Any => true,
+            PlaylistGroupAllowedRequests::Playlist => $this->isPlaylistOrNestedMemberOf($playlist, $slot->playlist),
+            PlaylistGroupAllowedRequests::None => false,
+        };
+
+        if (!$isPermitted || $slot->playlist->source !== PlaylistSources::Playlists) {
+            return $isPermitted;
+        }
+
+        // A nested group has to permit it through its own slots as well
+        return $this->doesGroupPermitRequestsFor($slot->playlist, $playlist, $now, $visitedIds);
+    }
+
+    /**
+     * @param int[] $visitedIds
+     */
+    private function isPlaylistOrNestedMemberOf(
+        StationPlaylist $playlist,
+        StationPlaylist $ancestor,
+        array $visitedIds = []
+    ): bool {
+        if ($playlist->id === $ancestor->id) {
+            return true;
+        }
+
+        if (in_array($playlist->id, $visitedIds, true)) {
+            return false;
+        }
+
+        $visitedIds[] = $playlist->id;
+
+        return array_any(
+            $playlist->playlist_groups->toArray(),
+            fn(StationPlaylistGroup $membership): bool => $this->isPlaylistOrNestedMemberOf(
+                $membership->playlist_group,
+                $ancestor,
+                $visitedIds
+            )
+        );
+    }
+
+    private function canRequestQueuePlaylistTakeRequestsNow(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now
+    ): bool {
+        return !$this->areRequestsBlockedByAncestors($playlist, $now, scheduleOnly: true)
+            && $this->isReachableUpToTopLevel($playlist, $now, scheduleOnly: true, checkRotationPriority: true);
+    }
+
+    /**
+     * General rotation plays scheduled Standard playlists before unscheduled ones.
+     */
+    private function isHeldBackByStandaloneScheduledPlaylists(
+        StationPlaylist $topLevelPlaylist,
+        DateTimeImmutable $now
+    ): bool {
+        if (
+            $topLevelPlaylist->type !== PlaylistTypes::Standard
+            || $topLevelPlaylist->schedule_items->count() > 0
+        ) {
+            return false;
+        }
+
+        return array_any(
+            $topLevelPlaylist->station->playlists->toArray(),
+            fn(StationPlaylist $playlist): bool => $playlist->type === PlaylistTypes::Standard
+                && $playlist->schedule_items->count() > 0
+                && $playlist->isPlayable()
+                && $this->isPlaylistScheduledToPlayNow($playlist, $now, excludeSpecialRules: true, standalone: true)
+        );
+    }
+
+    /**
+     * @param bool $scheduleOnly Only check schedule windows
+     */
+    public function isGlobalRequestQueueBlockedBySchedule(
+        Station $station,
+        DateTimeImmutable $now,
+        bool $scheduleOnly = false
+    ): bool {
+        foreach ($station->playlists as $playlist) {
+            if (!$playlist->is_enabled) {
+                continue;
+            }
+
+            foreach ($playlist->schedule_items as $scheduleItem) {
+                if (!$scheduleItem->prevent_requests) {
+                    continue;
+                }
+
+                if (
+                    !$this->shouldSchedulePlayNow(
+                        $scheduleItem,
+                        $station->getTimezoneObject(),
+                        $now,
+                        excludeSpecialRules: true
+                    )
+                ) {
+                    continue;
+                }
+
+                if (
+                    $scheduleItem->play_only_via_groups
+                    && !$this->isPlaylistReachableInHierarchy($playlist, $now, $scheduleOnly)
+                ) {
+                    continue;
+                }
+
+                $this->logger->debug(sprintf(
+                    'Schedule item on playlist "%s" is blocking the global request queue.',
+                    $playlist->name
+                ));
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Walk up from a playlist through its group memberships to check it can actually play now.
+     *
+     * It's reachable if one of these is true:
+     * - it is a top-level playlist
+     * - it plays on its own through a standalone schedule item
+     * - it is a member of a playable group inside its schedule window that is reachable itself
+     *
+     * A group between its interval plays (once per X songs / minutes / hour) counts as reachable,
+     * so requests wait for the group's next play instead of going through the global queue.
+     *
+     * @param bool $scheduleOnly Only check schedule windows
+     */
+    public function isPlaylistReachableInHierarchy(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        bool $scheduleOnly = false
+    ): bool {
+        return $this->isReachableUpToTopLevel($playlist, $now, $scheduleOnly, checkRotationPriority: false);
+    }
+
+    /**
+     * @param bool $scheduleOnly Only check schedule windows
+     * @param bool $checkRotationPriority Also check that no scheduled playlist takes priority over the top-level one
+     * @param int[] $visitedIds
+     */
+    private function isReachableUpToTopLevel(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        bool $scheduleOnly,
+        bool $checkRotationPriority,
+        array $visitedIds = []
+    ): bool {
+        if ($playlist->playlist_groups->count() === 0) {
+            return !$checkRotationPriority || !$this->isHeldBackByStandaloneScheduledPlaylists($playlist, $now);
+        }
+
+        // Members play on their own through standalone schedule items while no ancestor group's schedule covers them
+        if (
+            $this->isPlaylistScheduledToPlayNow(
+                $playlist,
+                $now,
+                excludeSpecialRules: $scheduleOnly,
+                standalone: true
+            )
+        ) {
+            return true;
+        }
+
+        $visitedIds[] = $playlist->id;
+
+        foreach ($playlist->playlist_groups as $membership) {
+            $group = $membership->playlist_group;
+
+            if (
+                in_array($group->id, $visitedIds, true)
+                || !$group->isPlayable()
+                || !$this->isPlaylistScheduledToPlayNow($group, $now, excludeSpecialRules: $scheduleOnly)
+            ) {
+                continue;
+            }
+
+            if ($this->isReachableUpToTopLevel($group, $now, $scheduleOnly, $checkRotationPriority, $visitedIds)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Walk up from a playlist through its group memberships, to check allowed_requests.
+     *
+     * A none slot only blocks while its group is enabled and can play now:
+     * - on its own, through a standalone schedule item while no parent's schedule covers it
+     * - through enabled groups up to a scheduled top-level group that is active
+     *
+     * Unscheduled top-level groups don't count, so an unscheduled playlist can't block the whole station.
+     *
+     * @param bool $scheduleOnly Only check schedule windows
+     */
+    public function areRequestsBlockedByAncestors(
+        StationPlaylist $playlist,
+        DateTimeImmutable $now,
+        bool $scheduleOnly = false
+    ): bool {
+        foreach ($playlist->playlist_groups as $membership) {
+            // A merged block isn't due anymore after its first track, so interval rules don't count here
+            if (!$this->canGroupPlayNow($membership->playlist_group, $now, scheduleOnly: true)) {
+                continue;
+            }
+
+            if (
+                $membership->allowed_requests === PlaylistGroupAllowedRequests::None
+                && $this->canGroupPlayNow($membership->playlist_group, $now, $scheduleOnly)
+            ) {
+                $this->logger->debug(sprintf(
+                    'Requests blocked for "%s", ancestor group membership has allowed_requests=none.',
+                    $playlist->name
+                ));
+                return true;
+            }
+
+            if ($this->areRequestsBlockedByAncestors($membership->playlist_group, $now, $scheduleOnly)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Walk up from a group and return whether it can play now, on its own or through a chain of
+     * enabled parents up to a scheduled top-level group.
+     *
+     * @param bool $scheduleOnly Only check schedule windows
+     * @param int[] $visitedIds
+     */
+    private function canGroupPlayNow(
+        StationPlaylist $group,
+        DateTimeImmutable $now,
+        bool $scheduleOnly,
+        array $visitedIds = []
+    ): bool {
+        if (!$group->is_enabled || in_array($group->id, $visitedIds, true)) {
+            return false;
+        }
+
+        // Parents skip a group that can't play now, so it doesn't play through them either
+        if (
+            $scheduleOnly
+                ? !$this->isPlaylistScheduledToPlayNow($group, $now, excludeSpecialRules: true)
+                : !$this->shouldPlaylistPlayNow($group, $now)
+        ) {
+            return false;
+        }
+
+        // A scheduled top-level group that passed the check above is inside its schedule window
+        if ($group->playlist_groups->count() === 0) {
+            return $group->schedule_items->count() > 0;
+        }
+
+        // Groups play on their own through standalone schedule items while no parent's schedule covers them
+        if ($this->isPlaylistScheduledToPlayNow($group, $now, excludeSpecialRules: $scheduleOnly, standalone: true)) {
+            return true;
+        }
+
+        $visitedIds[] = $group->id;
+
+        foreach ($group->playlist_groups as $parentMembership) {
+            if ($this->canGroupPlayNow($parentMembership->playlist_group, $now, $scheduleOnly, $visitedIds)) {
                 return true;
             }
         }
@@ -369,6 +817,78 @@ final class Scheduler
     ): bool {
         $now = Time::nowInTimezone($tz, $now);
 
+        return array_any(
+            $this->getSchedulePeriods($schedule, $tz, $now),
+            fn($dateRange) => $this->shouldPlayInSchedulePeriod($schedule, $dateRange, $now, $excludeSpecialRules)
+        );
+    }
+
+    /**
+     * Return the latest start of the given playlists' active schedule windows.
+     * The playlists are only active together once all of them are.
+     *
+     * Returns null if none of them has an active schedule window.
+     *
+     * @param list<StationPlaylist> $playlists
+     */
+    public function getLatestActiveScheduleWindowStart(
+        array $playlists,
+        DateTimeImmutable $at
+    ): ?CarbonImmutable {
+        $latestWindowStart = null;
+
+        foreach ($playlists as $playlist) {
+            $windowStart = $this->getActiveScheduleWindowStart($playlist, $at);
+
+            if (
+                $windowStart !== null
+                && ($latestWindowStart === null || $windowStart->greaterThan($latestWindowStart))
+            ) {
+                $latestWindowStart = $windowStart;
+            }
+        }
+
+        return $latestWindowStart;
+    }
+
+    /**
+     * Return the earliest start of the given playlist's active schedule windows.
+     * The playlist is active as soon as one of them is.
+     *
+     * Returns null if it has no active schedule window.
+     */
+    private function getActiveScheduleWindowStart(
+        StationPlaylist $playlist,
+        DateTimeImmutable $at
+    ): ?CarbonImmutable {
+        $tz = $playlist->station->getTimezoneObject();
+        $at = Time::nowInTimezone($tz, $at);
+
+        $windowStart = null;
+
+        foreach ($playlist->schedule_items as $scheduleItem) {
+            foreach ($this->getSchedulePeriods($scheduleItem, $tz, $at) as $dateRange) {
+                // Using "excludeSpecialRules" to prevent resetting queues as side effect of this check
+                if (
+                    $this->shouldPlayInSchedulePeriod($scheduleItem, $dateRange, $at, excludeSpecialRules: true)
+                    && ($windowStart === null || $dateRange->start->lessThan($windowStart))
+                ) {
+                    $windowStart = $dateRange->start;
+                }
+            }
+        }
+
+        return $windowStart;
+    }
+
+    /**
+     * @return DateRange[]
+     */
+    private function getSchedulePeriods(
+        StationSchedule $schedule,
+        DateTimeZone $tz,
+        DateTimeImmutable $now
+    ): array {
         $startTime = StationSchedule::getDateTime($schedule->start_time, $tz, $now);
         $endTime = StationSchedule::getDateTime($schedule->end_time, $tz, $now);
 
@@ -411,10 +931,7 @@ final class Scheduler
             );
         }
 
-        return array_any(
-            $comparePeriods,
-            fn($dateRange) => $this->shouldPlayInSchedulePeriod($schedule, $dateRange, $now, $excludeSpecialRules)
-        );
+        return $comparePeriods;
     }
 
     private function shouldPlayInSchedulePeriod(
@@ -580,67 +1097,49 @@ final class Scheduler
     }
 
     /**
-     * Determines if a schedule entity should play on the current date.
+     * Return the time windows of a schedule entity that overlap the given date range.
+     *
+     * Start/end dates and selected days apply to the day a window starts.
      *
      * Note: This function is timezone-sensitive and thus requires an explicit TZ be provided. This is
      * normally the station's timezone.
      *
-     * @param StationSchedule $schedule
-     * @param DateTimeZone $tz
-     * @param DateTimeImmutable|null $now
-     * @return bool
+     * @return DateRange[]
      */
-    public function shouldSchedulePlayOnCurrentDate(
+    public function getScheduleWindowsInRange(
         StationSchedule $schedule,
         DateTimeZone $tz,
-        ?DateTimeImmutable $now = null
-    ): bool {
-        $now = CarbonImmutable::instance(Time::nowInTimezone($tz, $now));
+        DateRange $dateRange
+    ): array {
+        $windows = [];
 
-        $startDate = $schedule->start_date;
-        $endDate = $schedule->end_date;
+        // Start one day early to include overnight windows that run into the date range.
+        $firstDay = $dateRange->start->setTimezone($tz)->subDay()->startOf('day');
+        $lastDay = $dateRange->end->setTimezone($tz)->endOf('day');
 
-        if (!empty($startDate)) {
-            $startDate = CarbonImmutable::createFromFormat('Y-m-d', $startDate, $tz);
+        for ($day = $firstDay; $day <= $lastDay; $day = $day->addDay()) {
+            if (
+                !$this->isScheduleDateInRange($schedule, $day)
+                || !$this->isScheduleScheduledToPlayToday($schedule, $day->dayOfWeekIso)
+            ) {
+                continue;
+            }
 
-            if (null !== $startDate) {
-                $startDate = StationSchedule::getDateTime(
-                    $schedule->start_time,
-                    $tz,
-                    $startDate
-                );
+            $start = StationSchedule::getDateTime($schedule->start_time, $tz, $day);
+            $end = StationSchedule::getDateTime($schedule->end_time, $tz, $day);
 
-                if ($now->endOfDay()->lt($startDate)) {
-                    return false;
-                }
+            // Overnight windows end on the following day.
+            if ($end < $start) {
+                $end = $end->addDay();
+            }
+
+            $window = new DateRange($start, $end);
+            if ($window->isWithin($dateRange)) {
+                $windows[] = $window;
             }
         }
 
-        if (!empty($endDate)) {
-            $endDate = CarbonImmutable::createFromFormat('Y-m-d', $endDate, $tz);
-
-            if (null !== $endDate) {
-                $isOvernightSchedule = $schedule->start_time > $schedule->end_time;
-
-                // For overnight schedules where start_date == end_date,
-                // the end_time actually occurs on the next day
-                if ($isOvernightSchedule && $schedule->start_date === $schedule->end_date) {
-                    $endDate = $endDate->addDay();
-                }
-
-                $endDate = StationSchedule::getDateTime(
-                    $schedule->end_time,
-                    $tz,
-                    $endDate
-                );
-
-                if ($now->startOfDay()->gt($endDate)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return $windows;
     }
 
     /**
@@ -682,14 +1181,37 @@ final class Scheduler
             || in_array($dayToCheck, $playOnceDays, true);
     }
 
+    /**
+     * A schedule-active ancestor group takes precedence over the member's own schedule items.
+     */
+    private function isMemberScheduledToPlayStandaloneNow(
+        StationPlaylist $member,
+        DateTimeImmutable $now,
+        bool $excludeSpecialRules
+    ): bool {
+        if ($this->isPlaylistCoveredByGroupScheduleAt($member, $now)) {
+            $this->logger->debug('Playlist plays via its playlist group now instead of on its own.');
+            return false;
+        }
+
+        return $this->getActiveScheduleFromCollection(
+            $member->getStandaloneScheduleItems(),
+            $member->station->getTimezoneObject(),
+            $now,
+            $excludeSpecialRules
+        ) !== null;
+    }
+
+    /**
+     * @param iterable<StationPlaylist> $playlists
+     */
     private function isScheduleStartingBetween(
-        Station $station,
+        iterable $playlists,
+        DateTimeZone $stationTz,
         CarbonImmutable $from,
         CarbonImmutable $until
     ): bool {
-        $stationTz = $station->getTimezoneObject();
-
-        foreach ($station->playlists as $playlist) {
+        foreach ($playlists as $playlist) {
             if (!$playlist->is_enabled) {
                 continue;
             }

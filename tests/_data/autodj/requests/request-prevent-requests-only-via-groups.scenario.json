@@ -1,0 +1,133 @@
+{
+  "description": "Two group members carry a schedule item with play_only_via_groups and prevent_requests. Such an item only blocks the global request queue while its playlist can play. The first member (08:00-13:00) blocks requests while its group (10:00-12:00) plays. Before the group window the request plays. The second member (14:00-20:00) belongs to a subgroup that plays on its own (14:00-15:00). It blocks requests while the subgroup plays. Afterwards neither the subgroup nor its parent (18:00-19:00) plays. The request plays then. A flagged item of a playlist that is not a group member blocks requests as usual. While one of these items blocks the global request queue, no playlist offers requests.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "flag-has-no-effect-outside-groups",
+      "now": "2018-01-15T05:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "lib": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "promo",
+          "media_ref": "mPromo",
+          "from_request": false,
+          "playlist_chain_refs": []
+        }
+      ]
+    },
+    {
+      "name": "before-group-window-request-plays",
+      "now": "2018-01-15T09:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "lib": true
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "mReq",
+          "from_request": true,
+          "playlist_chain_refs": []
+        }
+      ]
+    },
+    {
+      "name": "inside-group-window-blocks-request",
+      "now": "2018-01-15T11:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "lib": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "ads",
+          "media_ref": "mAds",
+          "from_request": false,
+          "playlist_chain_refs": [
+            "daytime",
+            "ads"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "standalone-subgroup-window-blocks-request",
+      "now": "2018-01-15T14:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "lib": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "jingles",
+          "media_ref": "mJingles",
+          "from_request": false,
+          "playlist_chain_refs": [
+            "sub",
+            "jingles"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "after-subgroup-window-request-plays",
+      "now": "2018-01-15T16:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "lib": true
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "mReq",
+          "from_request": true,
+          "playlist_chain_refs": []
+        }
+      ]
+    }
+  ]
+}

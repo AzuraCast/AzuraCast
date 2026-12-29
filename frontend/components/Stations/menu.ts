@@ -155,7 +155,7 @@ export function useStationsMenu() {
                         name: "stations:sftp_users:index",
                     },
                     visible: () =>
-                        userAllowedForStation(StationPermissions.Media) &&
+                        userAllowedForStation(StationPermissions.Sftp) &&
                         station.value.features.sftp,
                 },
                 {

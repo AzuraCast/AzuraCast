@@ -81,7 +81,7 @@ abstract class AbstractApiCrudController
      */
     protected function createRecord(ServerRequest $request, array $data): object
     {
-        return $this->editRecord($data);
+        return $this->editRecord($data, null, $this->getContext($request));
     }
 
     public function getAction(
@@ -120,7 +120,10 @@ abstract class AbstractApiCrudController
     {
         assert($record instanceof $this->entityClass);
 
-        $return = $this->toArray($record);
+        $return = $this->toArray(
+            $record,
+            $this->getContext($request)
+        );
 
         $isInternal = $request->isInternal();
         $router = $request->getRouter();
@@ -197,7 +200,11 @@ abstract class AbstractApiCrudController
                 ->withJson(Error::notFound());
         }
 
-        $this->editRecord((array)$request->getParsedBody(), $record);
+        $this->editRecord(
+            (array)$request->getParsedBody(),
+            $record,
+            $this->getContext($request)
+        );
 
         return $response->withJson(Status::updated());
     }
@@ -277,5 +284,17 @@ abstract class AbstractApiCrudController
 
         $this->em->remove($record);
         $this->em->flush();
+    }
+
+    /**
+     * Allows controllers to override the default context for serialization/deserialization
+     * given the current request.
+     *
+     * @param ServerRequest $request
+     * @return array
+     */
+    protected function getContext(ServerRequest $request): array
+    {
+        return [];
     }
 }

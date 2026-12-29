@@ -2,7 +2,7 @@
 set -e
 set -x
 
-install-php-extensions @composer \
+install-php-extensions --install-composer \
   gd curl xml zip \
   gmp pdo_mysql mbstring intl \
   redis maxminddb uuid \

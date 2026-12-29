@@ -123,6 +123,14 @@ class User implements Stringable, IdentifiableEntityInterface
     public ?bool $show_24_hour_time = null;
 
     #[
+        OA\Property(example: true),
+        ORM\Column(nullable: true),
+        Attributes\AuditIgnore,
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
+    ]
+    public ?int $start_of_week = null;
+
+    #[
         OA\Property(example: "A1B2C3D4"),
         ORM\Column(length: 255, nullable: true),
         Attributes\AuditIgnore,
@@ -187,7 +195,7 @@ class User implements Stringable, IdentifiableEntityInterface
 
     /** @var Collection<int, Relay> */
     #[
-        ORM\OneToMany(targetEntity: Relay::class, mappedBy: 'user'),
+        ORM\OneToMany(targetEntity: Relay::class, mappedBy: 'creator'),
         Serializer\Groups([EntityGroupsInterface::GROUP_ADMIN, EntityGroupsInterface::GROUP_ALL]),
         DeepNormalize(true)
     ]

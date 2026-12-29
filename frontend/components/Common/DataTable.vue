@@ -34,7 +34,7 @@
                                 <icon-ic-search/>
                             </span>
                             <input
-                                v-model="searchPhrase"
+                                v-model="searchInput"
                                 class="form-control"
                                 type="search"
                                 :placeholder="$gettext('Search')"
@@ -442,6 +442,7 @@ watch(selectedRows, (newRows: Row[]) => {
     emit("row-selected", newRows);
 });
 
+const searchInput = ref<string>(DATATABLE_DEFAULT_CONTEXT.searchPhrase);
 const searchPhrase = ref<string>(DATATABLE_DEFAULT_CONTEXT.searchPhrase);
 const currentPage = ref<number>(DATATABLE_DEFAULT_CONTEXT.currentPage);
 
@@ -761,13 +762,16 @@ const onClickRefresh = (e: MouseEvent) => {
 };
 
 const navigate = () => {
+    searchInput.value = "";
     searchPhrase.value = "";
     activeFilters.value = {};
     currentPage.value = 1;
 };
 
 const setFilter = (newTerm: string) => {
+    searchInput.value = newTerm;
     searchPhrase.value = newTerm;
+    currentPage.value = 1;
 };
 
 watch(perPage, () => {
@@ -781,8 +785,9 @@ watch(activeFilters, () => {
 });
 
 watchDebounced(
-    searchPhrase,
+    searchInput,
     (newSearchPhrase) => {
+        searchPhrase.value = newSearchPhrase;
         currentPage.value = 1;
         relist();
 

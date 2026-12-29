@@ -9,7 +9,6 @@ use FunctionalTester;
 class Api_Admin_UsersCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function manageUsers(FunctionalTester $I): void

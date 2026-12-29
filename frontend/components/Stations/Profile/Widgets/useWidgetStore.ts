@@ -4,12 +4,7 @@ import { defaultWidgetSettings } from "~/entities/PublicPlayer.ts";
 import { useResettableRef } from "~/functions/useResettableRef.ts";
 
 type WidgetType =
-    | "player"
-    | "history"
-    | "podcasts"
-    | "schedule"
-    | "requests"
-    | "ondemand";
+    "player" | "history" | "podcasts" | "schedule" | "requests" | "ondemand";
 
 type WidgetTheme = "browser" | "light" | "dark";
 

@@ -1,0 +1,126 @@
+{
+  "description": "While a Request Queue playlist can play, every playlist with include_in_requests offers its tracks, also outside of its own show, because a Request Queue playlist plays requests for any track. The standalone Request Show (20:00-21:00) and the Evening Show's Request Queue member (allowed_requests: any, 18:00-19:00) open the request list to Day, Late and Evening Music. The Day Show's Request Queue member sits in an allowed_requests: none slot. It doesn't play requests but still pauses the general request queue, so no request can play during the Day Show and no playlist offers requests. The Evening Show's schedule item also has prevent_requests. That only blocks the global request queue, so its Request Queue member still plays requests and keeps the request list open. Outside of these, each playlist only offers requests while its own show is scheduled. Night Music has its own 00:00-04:00 schedule, which still applies while a Request Queue playlist can play. Request Queue playlists never offer requests themselves, even with include_in_requests turned on like the Request Show.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "request-show-offers-every-playlist",
+      "now": "2026-12-07T20:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m3",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "day_music": true,
+        "late_music": true,
+        "evening_music": true,
+        "request_show": false,
+        "night_music": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "request_show",
+          "media_ref": "m3",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "request-queue-member-offers-every-playlist",
+      "now": "2026-12-07T18:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m3",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "day_music": true,
+        "late_music": true,
+        "evening_music": true,
+        "night_music": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "evening_music",
+          "media_ref": "m5",
+          "playlist_chain_refs": [
+            "evening_show",
+            "evening_music"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "evening_requests",
+          "media_ref": "m3",
+          "playlist_chain_refs": [
+            "evening_show",
+            "evening_requests"
+          ],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "none-slot-request-queue-member-offers-nothing",
+      "now": "2026-12-07T10:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m1",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "day_music": false,
+        "late_music": false,
+        "evening_music": false,
+        "night_music": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "day_music",
+          "playlist_chain_refs": [
+            "day_show",
+            "day_music"
+          ],
+          "from_request": false
+        }
+      ]
+    },
+    {
+      "name": "without-request-queue-playlist-follows-schedules",
+      "now": "2026-12-07T23:30:00+00:00",
+      "expect_requestable": {
+        "day_music": false,
+        "late_music": true,
+        "evening_music": false,
+        "night_music": false
+      }
+    },
+    {
+      "name": "own-schedule-still-applies",
+      "now": "2026-12-08T03:30:00+00:00",
+      "expect_requestable": {
+        "day_music": false,
+        "late_music": false,
+        "evening_music": false,
+        "night_music": true
+      }
+    }
+  ]
+}

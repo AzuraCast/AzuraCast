@@ -718,7 +718,7 @@ const buildTree = (
 
 const fetchAndBuildPlaylists = async (): Promise<void> => {
     const { data } = await axios.get(props.listUrl, {
-        params: { rowCount: -1 },
+        params: { internal: true, rowCount: -1 },
     });
 
     const items: StationPlaylistEnriched[] =
@@ -921,6 +921,7 @@ const doAssign = async (playlist: StationPlaylistEnriched): Promise<void> => {
         allowed_requests: PlaylistGroupAllowedRequests.Any,
         source: playlist.source,
         order: playlist.order,
+        backend_options: playlist.backend_options ?? [],
         num_songs: playlist.num_songs,
         is_enabled: playlist.is_enabled,
         playlists: playlist.playlists,
@@ -989,6 +990,7 @@ const isFullCyclePlayable = (
     return (
         source === PlaylistSources.Requests ||
         (source === PlaylistSources.Songs &&
+            !(member.backend_options ?? []).includes("merge") &&
             [PlaylistOrders.Sequential, PlaylistOrders.Shuffle].includes(
                 member.order as PlaylistOrders,
             ))

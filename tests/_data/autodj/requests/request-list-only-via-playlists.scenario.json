@@ -1,0 +1,88 @@
+{
+  "description": "With station.requests_only_via_playlists, requests only play through Request Queue playlists, which play them for any track at their next turn. Playlist groups don't restrict the request list then: Rotation, Morning Music and Late Music offer their tracks whether their shows are scheduled or not. That also holds while the Morning Show (06:00-10:00) holds its Request Queue member back with allowed_requests: none. A pending Late Music request waits through the Morning Show and plays in the Request Hour (18:00-19:00). Night Music has its own 00:00-04:00 schedule, which still applies. Request Queue playlists never offer requests themselves.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "held-back-request-queue-member-keeps-the-list-open",
+      "now": "2026-12-07T08:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m5",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "rotation": true,
+        "morning_music": true,
+        "late_music": true,
+        "night_music": false,
+        "morning_requests": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "morning_music",
+          "media_ref": "m3",
+          "playlist_chain_refs": [
+            "morning_show",
+            "morning_music"
+          ],
+          "from_request": false
+        }
+      ]
+    },
+    {
+      "name": "between-shows-offers-every-playlist",
+      "now": "2026-12-07T12:00:00+00:00",
+      "expect_requestable": {
+        "rotation": true,
+        "morning_music": true,
+        "late_music": true,
+        "night_music": false
+      }
+    },
+    {
+      "name": "request-hour-plays-request-for-off-air-playlist",
+      "now": "2026-12-07T18:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m5",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "rotation": true,
+        "morning_music": true,
+        "late_music": true,
+        "night_music": false,
+        "request_hour": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "request_hour",
+          "media_ref": "m5",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "own-schedule-still-applies",
+      "now": "2026-12-08T01:00:00+00:00",
+      "expect_requestable": {
+        "rotation": true,
+        "morning_music": true,
+        "late_music": true,
+        "night_music": true
+      }
+    }
+  ]
+}

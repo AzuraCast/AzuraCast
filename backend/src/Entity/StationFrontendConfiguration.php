@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Doctrine\AbstractArrayEntity;
+use App\Entity\Attributes\AuditRedact;
 use App\Utilities\Strings;
 use App\Utilities\Types;
 use OpenApi\Attributes as OA;
@@ -17,16 +18,28 @@ final class StationFrontendConfiguration extends AbstractArrayEntity
         set => Types::stringOrNull($value, true);
     }
 
-    #[OA\Property]
+    #[
+        OA\Property,
+        AuditRedact
+    ]
     public string $source_pw;
 
-    #[OA\Property]
+    #[
+        OA\Property,
+        AuditRedact
+    ]
     public string $admin_pw;
 
-    #[OA\Property]
+    #[
+        OA\Property,
+        AuditRedact
+    ]
     public string $relay_pw;
 
-    #[OA\Property]
+    #[
+        OA\Property,
+        AuditRedact
+    ]
     public string $streamer_pw;
 
     public function ensurePasswordsAreSet(): void

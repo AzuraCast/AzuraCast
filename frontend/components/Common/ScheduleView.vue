@@ -64,9 +64,11 @@ bootstrap5Plugin.optionDefaults.buttons = {
     },
 };
 
-const { localeShort, timeConfig } = useAzuraCast();
+const { localeShort, startOfWeek, timeConfig } = useAzuraCast();
 
 const calendarOptions = computed<CalendarOptions>(() => {
+    const firstDay = startOfWeek !== null ? { firstDay: startOfWeek } : {};
+
     return {
         locale: localeShort,
         locales: allLocales,
@@ -95,6 +97,7 @@ const calendarOptions = computed<CalendarOptions>(() => {
                 },
             },
         },
+        ...firstDay,
         ...props.options,
     };
 });

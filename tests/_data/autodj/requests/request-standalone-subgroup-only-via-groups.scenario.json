@@ -1,0 +1,78 @@
+{
+  "description": "A subgroup with two schedule items (10:00-11:00, and 11:00-13:00 with play_only_via_groups) is a member of a parent group scheduled 12:00-13:00. It carries a member with allowed_requests=none. Through its first item the subgroup plays on its own, so its request rules apply at the top level and the request is held. Through its group-only item it cannot play on its own, so before the parent window the global request queue plays the request. Inside the parent window the parent reaches the blocking member and the request stays held.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "own-item-subgroup-blocks-request",
+      "now": "2018-01-15T10:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "blocker",
+          "media_ref": "mBlocker",
+          "from_request": false,
+          "playlist_chain_refs": [
+            "sub",
+            "blocker"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group-only-item-global-queue-plays-request",
+      "now": "2018-01-15T11:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "mReq",
+          "from_request": true,
+          "playlist_chain_refs": []
+        }
+      ]
+    },
+    {
+      "name": "inside-parent-window-still-blocks-via-parent",
+      "now": "2018-01-15T12:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mReq",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "blocker",
+          "media_ref": "mBlocker",
+          "from_request": false,
+          "playlist_chain_refs": [
+            "parent",
+            "sub",
+            "blocker"
+          ]
+        }
+      ]
+    }
+  ]
+}

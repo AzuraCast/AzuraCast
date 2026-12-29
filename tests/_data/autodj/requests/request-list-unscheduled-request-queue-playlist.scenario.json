@@ -1,0 +1,106 @@
+{
+  "description": "The general rotation plays scheduled playlists before unscheduled ones. A Request Queue playlist without a schedule, top-level (Requests) or inside an unscheduled group (Rotation Requests), therefore gets no turn while a scheduled playlist plays, but still pauses the global request queue. No request can play during the Day Show (08:00-16:00) or the first hour of Late Music (21:00-23:00), so no playlist offers requests then. A pending Day Music request waits through the Day Show and plays afterwards. Between the shows the unscheduled Request Queue playlists play requests for any track. The Evening Show (18:00-20:00) has a Request Queue member of its own, which keeps the request list open. The Request Break plays once per 2 songs, so it plays before scheduled playlists. Its Request Queue member (22:00-23:00) keeps the request list open during Late Music.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "scheduled-show-offers-nothing",
+      "now": "2026-12-07T10:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m4",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "rotation_music": false,
+        "day_music": false,
+        "evening_music": false,
+        "late_music": false,
+        "requests": false
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "day_music",
+          "media_ref": "m3",
+          "playlist_chain_refs": [
+            "day_show",
+            "day_music"
+          ],
+          "from_request": false
+        },
+        {
+          "now": "2026-12-07T16:30:00+00:00",
+          "mode": "exact",
+          "media_ref": "m4",
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "between-shows-offers-every-playlist",
+      "now": "2026-12-07T17:00:00+00:00",
+      "expect_requestable": {
+        "rotation_music": true,
+        "day_music": true,
+        "evening_music": true,
+        "late_music": false
+      }
+    },
+    {
+      "name": "request-queue-member-of-scheduled-show-offers-every-playlist",
+      "now": "2026-12-07T18:30:00+00:00",
+      "expect_requestable": {
+        "rotation_music": true,
+        "day_music": true,
+        "evening_music": true,
+        "late_music": false
+      }
+    },
+    {
+      "name": "scheduled-playlist-offers-nothing",
+      "now": "2026-12-07T21:30:00+00:00",
+      "expect_requestable": {
+        "rotation_music": false,
+        "day_music": false,
+        "evening_music": false,
+        "late_music": false
+      }
+    },
+    {
+      "name": "interval-group-plays-requests-during-scheduled-playlist",
+      "now": "2026-12-07T22:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m1",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_requestable": {
+        "rotation_music": true,
+        "day_music": true,
+        "evening_music": true,
+        "late_music": true
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "break_requests",
+          "media_ref": "m1",
+          "playlist_chain_refs": [
+            "request_break",
+            "break_requests"
+          ],
+          "from_request": true
+        }
+      ]
+    }
+  ]
+}

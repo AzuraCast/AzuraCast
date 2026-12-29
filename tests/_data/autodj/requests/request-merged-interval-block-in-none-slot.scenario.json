@@ -1,0 +1,64 @@
+{
+  "description": "An allowed_requests: none slot also holds back a Request Queue playlist inside a merged block of an interval type, after the block's first track has played. The Show plays the Blocked Block (none slot) and then the Open Block (any slot), both merged once per 2 songs blocks of an intro and a Request Queue playlist. The Blocked Block only plays its intro and the pending request waits, the Open Block plays its intro and then the request.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "none-slot-holds-back-request-queue-inside-merged-block",
+      "now": "2026-12-07T10:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m1",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "mode": "exact",
+              "playlist_ref": "intro_a",
+              "media_ref": "m3",
+              "playlist_chain_refs": [
+                "show",
+                "blocked_block",
+                "intro_a"
+              ],
+              "from_request": false
+            }
+          ]
+        },
+        {
+          "entries": [
+            {
+              "mode": "exact",
+              "playlist_ref": "intro_b",
+              "media_ref": "m4",
+              "playlist_chain_refs": [
+                "show",
+                "open_block",
+                "intro_b"
+              ],
+              "from_request": false
+            },
+            {
+              "mode": "exact",
+              "playlist_ref": "requests_b",
+              "media_ref": "m1",
+              "playlist_chain_refs": [
+                "show",
+                "open_block",
+                "requests_b"
+              ],
+              "from_request": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 set -e
 set -x
 
-export SFTPGO_VERSION=2.6.4
+export SFTPGO_VERSION=2.8.0
 
 # Per-architecture LS installs
 ARCHITECTURE=amd64

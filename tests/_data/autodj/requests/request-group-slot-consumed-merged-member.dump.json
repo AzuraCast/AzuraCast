@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "type": "station",
+  "station": {
+    "name": "Test Station",
+    "timezone": "UTC",
+    "requests_only_via_playlists": false,
+    "request_delay": 0
+  },
+  "media": [
+    {
+      "ref": "mR1",
+      "path": "request-slot-merged/requested-1.mp3",
+      "unique_id": "reqgrpslotaaaaaaaaaaa021",
+      "length": 180.0,
+      "artist": "Requested Artist 1",
+      "title": "Requested Song 1",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "a1",
+      "path": "request-slot-merged/a-1.mp3",
+      "unique_id": "000000000000000000000001",
+      "length": 100.0,
+      "artist": "Album A",
+      "title": "A One",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "a2",
+      "path": "request-slot-merged/a-2.mp3",
+      "unique_id": "000000000000000000000002",
+      "length": 100.0,
+      "artist": "Album A",
+      "title": "A Two",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "a3",
+      "path": "request-slot-merged/a-3.mp3",
+      "unique_id": "000000000000000000000003",
+      "length": 100.0,
+      "artist": "Album A",
+      "title": "A Three",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "b1",
+      "path": "request-slot-merged/b-1.mp3",
+      "unique_id": "000000000000000000000004",
+      "length": 100.0,
+      "artist": "Album B",
+      "title": "B One",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "b2",
+      "path": "request-slot-merged/b-2.mp3",
+      "unique_id": "000000000000000000000005",
+      "length": 100.0,
+      "artist": "Album B",
+      "title": "B Two",
+      "album": null,
+      "genre": null
+    }
+  ],
+  "playlists": [
+    {
+      "ref": "lib",
+      "name": "Requestable Library",
+      "config": {
+        "type": "custom",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 1,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "include_in_requests": true,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "mR1",
+          "weight": 1,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    },
+    {
+      "ref": "grp",
+      "name": "Albums Group",
+      "config": {
+        "type": "default",
+        "source": "playlists",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [],
+      "schedules": [
+        {
+          "start_time": 1200,
+          "end_time": 1400,
+          "days": [],
+          "start_date": null,
+          "end_date": null,
+          "loop_once": false,
+          "prevent_requests": false
+        }
+      ],
+      "members": [
+        {
+          "playlist_ref": "a",
+          "weight": 1,
+          "consecutive_plays": 0,
+          "play_full_cycle": true,
+          "allowed_requests": "any"
+        },
+        {
+          "playlist_ref": "b",
+          "weight": 2,
+          "consecutive_plays": 0,
+          "play_full_cycle": true,
+          "allowed_requests": "any"
+        }
+      ]
+    },
+    {
+      "ref": "a",
+      "name": "Album A",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [
+          "merge"
+        ],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "a1",
+          "weight": 1,
+          "folder_ref": null
+        },
+        {
+          "media_ref": "a2",
+          "weight": 2,
+          "folder_ref": null
+        },
+        {
+          "media_ref": "a3",
+          "weight": 3,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    },
+    {
+      "ref": "b",
+      "name": "Album B",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [
+          "merge"
+        ],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "b1",
+          "weight": 1,
+          "folder_ref": null
+        },
+        {
+          "media_ref": "b2",
+          "weight": 2,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    }
+  ]
+}

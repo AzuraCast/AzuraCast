@@ -18,6 +18,7 @@ use App\Entity\StationPlaylist;
 use App\Exception\ValidationException;
 use App\Http\Response;
 use App\Http\ServerRequest;
+use App\Media\BatchUtilities;
 use App\OpenApi;
 use App\Service\Flow;
 use App\Utilities\Csv;
@@ -85,6 +86,7 @@ final class UploadAction implements SingleActionInterface
         private readonly StationPlaylistMediaRepository $spmRepo,
         private readonly Serializer $serializer,
         private readonly ValidatorInterface $validator,
+        private readonly BatchUtilities $batchUtilities,
     ) {
     }
 
@@ -147,6 +149,7 @@ final class UploadAction implements SingleActionInterface
 
         $importResults = [];
         $previewResults = [];
+        $affectedPlaylistIds = [];
         $totalChanges = 0;
         $processed = 0;
 
@@ -223,7 +226,8 @@ final class UploadAction implements SingleActionInterface
                         $row,
                         $extraMetadataFieldNames,
                         $customFieldShortNames,
-                        $playlistsByName
+                        $playlistsByName,
+                        $affectedPlaylistIds
                     );
 
                     $importResult['success'] = $rowResult;
@@ -258,6 +262,8 @@ final class UploadAction implements SingleActionInterface
             );
         }
 
+        $this->batchUtilities->writePlaylistChanges($affectedPlaylistIds);
+
         return $response->withJson(
             new StationPlaylistImportResult(
                 message: sprintf(__('%d files processed.'), $processed),
@@ -272,7 +278,8 @@ final class UploadAction implements SingleActionInterface
         array $row,
         array $extraMetadataFieldNames,
         array $customFieldShortNames,
-        array $playlistsByName
+        array $playlistsByName,
+        array &$affectedPlaylistIds
     ): bool {
         $mediaRow = [];
         $extraMetadata = [];
@@ -331,11 +338,14 @@ final class UploadAction implements SingleActionInterface
         }
 
         if ($hasPlaylists) {
-            $this->spmRepo->setPlaylistsForMedia(
-                $record,
-                $station,
-                $playlists
-            );
+            $affectedPlaylistIds = [
+                ...$affectedPlaylistIds,
+                ...$this->spmRepo->setPlaylistsForMedia(
+                    $record,
+                    $station,
+                    $playlists
+                ),
+            ];
         }
 
         if ($hasCustomFields) {

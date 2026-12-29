@@ -1,0 +1,123 @@
+{
+  "description": "A pending request that a scheduled group doesn't permit waits without holding back the requests behind it. The Day Show plays a jingle (allowed_requests: none) and Day Music (allowed_requests: playlist) in sequence. The oldest pending request is for a Late Music track that only plays through the Late Show, sent shortly before the Late Show ended, so it only became playable afterwards. During the Day Show, the global request queue plays the oldest pending request that the next member permits instead, and the Late Music request stays pending until the Late Show permits it.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "newer-permitted-request-plays-before-blocked-older-one",
+      "now": "2026-12-07T10:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m4",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T02:58:00+00:00"
+          },
+          {
+            "media_ref": "m1",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T09:30:00+00:00"
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "day_jingles",
+          "media_ref": "m6",
+          "playlist_chain_refs": [
+            "day_show",
+            "day_jingles"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "media_ref": "m1",
+          "playlist_chain_refs": [],
+          "from_request": true
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "day_jingles",
+          "media_ref": "m6",
+          "playlist_chain_refs": [
+            "day_show",
+            "day_jingles"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "day_music",
+          "playlist_chain_refs": [
+            "day_show",
+            "day_music"
+          ],
+          "from_request": false
+        },
+        {
+          "now": "2026-12-07T23:30:00+00:00",
+          "mode": "exact",
+          "media_ref": "m4",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    },
+    {
+      "name": "oldest-permitted-request-plays-first",
+      "now": "2026-12-07T10:00:00+00:00",
+      "runtime": {
+        "group_members": {
+          "day_show:day_jingles": {
+            "is_queued": false
+          }
+        },
+        "requests": [
+          {
+            "media_ref": "m4",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T02:58:00+00:00"
+          },
+          {
+            "media_ref": "m2",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T09:20:00+00:00"
+          },
+          {
+            "media_ref": "m1",
+            "skip_delay": true,
+            "timestamp": "2026-12-07T09:30:00+00:00"
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m2",
+          "playlist_chain_refs": [],
+          "from_request": true
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "day_jingles",
+          "media_ref": "m6",
+          "playlist_chain_refs": [
+            "day_show",
+            "day_jingles"
+          ],
+          "from_request": false
+        },
+        {
+          "mode": "exact",
+          "media_ref": "m1",
+          "playlist_chain_refs": [],
+          "from_request": true
+        }
+      ]
+    }
+  ]
+}

@@ -8,8 +8,7 @@ import {
 type SimpleFormOptionObject = Record<string | number, string>;
 
 export type SimpleFormOptionInput =
-    | ApiFormSimpleOptions
-    | SimpleFormOptionObject;
+    ApiFormSimpleOptions | SimpleFormOptionObject;
 
 export function objectToSimpleFormOptions(
     initial: MaybeRefOrGetter<SimpleFormOptionInput>,
@@ -29,12 +28,10 @@ export function objectToSimpleFormOptions(
 }
 
 type NestedFormOptionObject =
-    | SimpleFormOptionObject
-    | Record<string | number, SimpleFormOptionObject>;
+    SimpleFormOptionObject | Record<string | number, SimpleFormOptionObject>;
 
 export type NestedFormOptionInput =
-    | ApiFormNestedOptions
-    | NestedFormOptionObject;
+    ApiFormNestedOptions | NestedFormOptionObject;
 
 export function objectToNestedFormOptions(
     initial: MaybeRefOrGetter<NestedFormOptionInput>,

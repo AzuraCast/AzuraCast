@@ -42,7 +42,7 @@ final class TuneIn extends AbstractConnector
             'album' => $np->now_playing?->song?->album,
         ];
 
-        $response = $this->httpClient->get(
+        $response = $this->userUrlHttpClient->get(
             'https://air.radiotime.com/Playing.ashx',
             [
                 'query' => $messageQuery,

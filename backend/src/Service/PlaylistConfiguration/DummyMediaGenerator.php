@@ -12,6 +12,7 @@ use App\Media\MediaProcessor;
 use App\Service\PlaylistConfiguration\Schema\MediaEntry;
 use App\Utilities\File;
 use FFMpeg\FFMpeg;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class DummyMediaGenerator
 {
@@ -22,9 +23,21 @@ final class DummyMediaGenerator
 
     private ?FFMpeg $ffmpeg = null;
 
+    /**
+     * Temp paths of files generated, keyed by "{extension}:{seconds}".
+     *
+     * @var array<string, string>
+     */
+    private array $renderedSilentFiles = [];
+
     public function __construct(
         private readonly MediaProcessor $mediaProcessor
     ) {
+    }
+
+    public function __destruct()
+    {
+        new Filesystem()->remove($this->renderedSilentFiles);
     }
 
     public function generate(StorageLocation $storageLocation, MediaEntry $identity): ?StationMedia
@@ -32,7 +45,7 @@ final class DummyMediaGenerator
         $path = $identity->path;
         $length = $identity->length;
 
-        $tmpPath = $this->renderSilentFile($length, $path);
+        $tmpPath = $this->copySilentFile($length, $path);
 
         try {
             $media = $this->mediaProcessor->processAndUpload($storageLocation, $path, $tmpPath);
@@ -61,18 +74,44 @@ final class DummyMediaGenerator
         return $media;
     }
 
-    private function renderSilentFile(float $length, string $targetPath): string
+    private function copySilentFile(float $length, string $targetPath): string
     {
-        [$codec, $extension] = match (strtolower(pathinfo($targetPath, PATHINFO_EXTENSION))) {
+        [$codec, $extension] = $this->getCodecAndExtension($targetPath);
+        $seconds = max(1, (int) round($length));
+
+        $renderedFile = $this->getRenderedSilentFile($codec, $extension, $seconds);
+
+        $tmpPath = File::generateTempPath("dummy.{$extension}");
+        new Filesystem()->copy($renderedFile, $tmpPath, true);
+
+        return $tmpPath;
+    }
+
+    /**
+     * @return array{string, string} Codec and file extension
+     */
+    private function getCodecAndExtension(string $targetPath): array
+    {
+        return match (strtolower(pathinfo($targetPath, PATHINFO_EXTENSION))) {
             'flac' => ['flac', 'flac'],
             'ogg' => ['libvorbis', 'ogg'],
             default => ['libmp3lame', 'mp3'],
         };
+    }
 
+    private function getRenderedSilentFile(string $codec, string $extension, int $seconds): string
+    {
+        return $this->renderedSilentFiles["{$extension}:{$seconds}"] ??= $this->renderSilentFile(
+            $codec,
+            $extension,
+            $seconds
+        );
+    }
+
+    private function renderSilentFile(string $codec, string $extension, int $seconds): string
+    {
         $tmpPath = File::generateTempPath('dummy.' . $extension);
         @unlink($tmpPath); // Ffmpeg won't overwrite the empty file.
-
-        $seconds = max(1, (int) round($length));
 
         $this->getFFMpeg()->getFFMpegDriver()->command([
             '-f',

@@ -1,5 +1,5 @@
 {
-  "description": "A schedule item with prevent_requests blocks the global request queue while its window is active: inside the window the request is skipped and the scheduled playlist plays; outside the window the request is queued.",
+  "description": "A schedule item with prevent_requests blocks the global request queue while its window is active: inside the window the request is skipped and the scheduled playlist plays; outside the window the request is queued. While the window blocks the global request queue, no playlist offers requests.",
   "modes": [
     "in_memory",
     "integration"
@@ -15,6 +15,9 @@
             "skip_delay": true
           }
         ]
+      },
+      "expect_requestable": {
+        "lib": false
       },
       "expect_sequence": [
         {
@@ -36,6 +39,9 @@
             "skip_delay": true
           }
         ]
+      },
+      "expect_requestable": {
+        "lib": true
       },
       "expect_sequence": [
         {

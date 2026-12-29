@@ -9,7 +9,6 @@ use FunctionalTester;
 class Station_IndexCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function viewIndex(FunctionalTester $I): void

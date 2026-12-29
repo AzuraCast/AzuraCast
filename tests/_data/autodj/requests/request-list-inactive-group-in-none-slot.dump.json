@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "type": "station",
+  "exported_at": "2026-12-16T00:00:00+00:00",
+  "station": {
+    "name": "Test Station",
+    "timezone": "UTC",
+    "requests_only_via_playlists": false
+  },
+  "media": [
+    {
+      "ref": "m1",
+      "path": "reqlistnone/m1.mp3",
+      "unique_id": "reqlistnone00000000000001",
+      "length": 200.0,
+      "artist": "Artist 1",
+      "title": "Song 1",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "m2",
+      "path": "reqlistnone/m2.mp3",
+      "unique_id": "reqlistnone00000000000002",
+      "length": 200.0,
+      "artist": "Artist 2",
+      "title": "Song 2",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "m3",
+      "path": "reqlistnone/m3.mp3",
+      "unique_id": "reqlistnone00000000000003",
+      "length": 200.0,
+      "artist": "Artist 3",
+      "title": "Song 3",
+      "album": null,
+      "genre": null
+    }
+  ],
+  "playlists": [
+    {
+      "ref": "music_a",
+      "name": "Music A",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": true,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": true,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "m1",
+          "weight": 1,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    },
+    {
+      "ref": "music_b",
+      "name": "Music B",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": true,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": true,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "m2",
+          "weight": 1,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    },
+    {
+      "ref": "music_c",
+      "name": "Music C",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": true,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": true,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "m3",
+          "weight": 1,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    },
+    {
+      "ref": "disabled_block",
+      "name": "Disabled Block",
+      "config": {
+        "type": "default",
+        "source": "playlists",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": false,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [],
+      "schedules": [],
+      "members": [
+        {
+          "playlist_ref": "music_a",
+          "weight": 1,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "any"
+        }
+      ]
+    },
+    {
+      "ref": "enabled_block",
+      "name": "Enabled Block",
+      "config": {
+        "type": "default",
+        "source": "playlists",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [],
+      "schedules": [],
+      "members": [
+        {
+          "playlist_ref": "music_b",
+          "weight": 1,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "any"
+        }
+      ]
+    },
+    {
+      "ref": "scheduled_block",
+      "name": "Scheduled Block",
+      "config": {
+        "type": "default",
+        "source": "playlists",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [],
+      "schedules": [
+        {
+          "start_time": 1500,
+          "end_time": 1600,
+          "days": [],
+          "start_date": null,
+          "end_date": null,
+          "loop_once": false,
+          "prevent_requests": false,
+          "reset_queue_at_start": false,
+          "reset_queue_recursive": false,
+          "play_only_via_groups": false
+        }
+      ],
+      "members": [
+        {
+          "playlist_ref": "music_c",
+          "weight": 1,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "any"
+        }
+      ]
+    },
+    {
+      "ref": "show",
+      "name": "Show",
+      "config": {
+        "type": "default",
+        "source": "playlists",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "preserve_queue_on_restart": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [],
+      "schedules": [
+        {
+          "start_time": 900,
+          "end_time": 1100,
+          "days": [],
+          "start_date": null,
+          "end_date": null,
+          "loop_once": false,
+          "prevent_requests": false,
+          "reset_queue_at_start": false,
+          "reset_queue_recursive": false,
+          "play_only_via_groups": false
+        }
+      ],
+      "members": [
+        {
+          "playlist_ref": "music_a",
+          "weight": 1,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "any"
+        },
+        {
+          "playlist_ref": "music_b",
+          "weight": 2,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "any"
+        },
+        {
+          "playlist_ref": "music_c",
+          "weight": 3,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "any"
+        },
+        {
+          "playlist_ref": "disabled_block",
+          "weight": 4,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "none"
+        },
+        {
+          "playlist_ref": "enabled_block",
+          "weight": 5,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "none"
+        },
+        {
+          "playlist_ref": "scheduled_block",
+          "weight": 6,
+          "consecutive_plays": 0,
+          "play_full_cycle": false,
+          "preserve_queue_on_recursive_reset": false,
+          "allowed_requests": "none"
+        }
+      ]
+    }
+  ]
+}

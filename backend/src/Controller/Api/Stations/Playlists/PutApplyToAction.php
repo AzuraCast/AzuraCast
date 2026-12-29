@@ -10,7 +10,9 @@ use App\Entity\Repository\StationPlaylistFolderRepository;
 use App\Entity\Repository\StationPlaylistRepository;
 use App\Http\Response;
 use App\Http\ServerRequest;
+use App\Media\BatchUtilities;
 use App\OpenApi;
+use App\Utilities\Types;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 
@@ -41,6 +43,7 @@ final class PutApplyToAction extends AbstractClonableAction implements SingleAct
 {
     public function __construct(
         private readonly StationPlaylistFolderRepository $folderRepo,
+        private readonly BatchUtilities $batchUtilities,
         StationPlaylistRepository $playlistRepo
     ) {
         parent::__construct($playlistRepo);
@@ -60,7 +63,13 @@ final class PutApplyToAction extends AbstractClonableAction implements SingleAct
         $data = (array)$request->getParsedBody();
 
         $clone = $data['copyPlaylist'] ?? false;
-        $directories = (array)($data['directories'] ?? []);
+
+        $directories = array_map(
+            static fn(mixed $directory) => StationPlaylistFolderRepository::filterPath(Types::string($directory)),
+            (array)($data['directories'] ?? [])
+        );
+
+        $affectedPlaylistIds = [];
 
         foreach ($directories as $directory) {
             if ($clone) {
@@ -79,7 +88,11 @@ final class PutApplyToAction extends AbstractClonableAction implements SingleAct
                     $playlist->id => 0,
                 ]
             );
+
+            $affectedPlaylistIds[] = $playlist->id;
         }
+
+        $this->batchUtilities->writePlaylistChanges($affectedPlaylistIds);
 
         return $response->withJson(
             new Status(

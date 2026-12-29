@@ -70,7 +70,7 @@ final class SongHistory implements
             $this->media = $value;
 
             if (null !== $value) {
-                $this->duration = $value->getCalculatedLength();
+                $this->duration = $value->getCalculatedLength($this->station);
             }
         }
     }
@@ -89,6 +89,9 @@ final class SongHistory implements
 
     #[ORM\Column(type: 'datetime_immutable', precision: 6)]
     public readonly DateTimeImmutable $timestamp_start;
+
+    #[ORM\Column(type: 'datetime_immutable', precision: 6, nullable: true)]
+    public ?DateTimeImmutable $timestamp_schedule_start = null;
 
     #[ORM\Column(type: 'float', nullable: true)]
     public ?float $duration = null;
@@ -229,7 +232,12 @@ final class SongHistory implements
         $sh->request = $queue->request;
         $sh->playlist = $queue->playlist;
         $sh->playlist_chain = $queue->playlist_chain;
-        $sh->duration = $queue->duration;
+
+        // Media's current cue points prioritized since Liquidsoap may
+        // have updated AutoCue values after the track was queued.
+        $sh->duration ??= $queue->duration;
+
+        $sh->timestamp_schedule_start = $queue->timestamp_schedule_start;
         $sh->updateVisibility();
 
         return $sh;

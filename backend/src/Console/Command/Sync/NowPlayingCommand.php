@@ -64,12 +64,6 @@ final class NowPlayingCommand extends AbstractSyncRunnerCommand
     {
         $threshold = time() + $timeout;
 
-        // If max current processes isn't specified, make it 1/3 of all stations, rounded up.
-        $npMaxCurrentProcesses = $this->environment->getNowPlayingMaxConcurrentProcesses();
-        if (null === $npMaxCurrentProcesses) {
-            $npMaxCurrentProcesses = ceil(count($this->getStationsToRun($threshold)) / 3);
-        }
-
         // Gate the Now Playing delay time between a reasonable minimum and maximum.
         $npDelayTime = max(
             min(
@@ -83,20 +77,27 @@ final class NowPlayingCommand extends AbstractSyncRunnerCommand
             // Check existing processes.
             $this->checkRunningProcesses();
 
-            // Only spawn new processes if we're before the timeout threshold and there are not too many processes.
-            $numProcesses = count($this->processes);
+            // Only spawn new processes if we're before the timeout threshold.
+            if (time() < $threshold - 5) {
+                $stationsByUpdated = $this->getStationsByUpdated();
 
-            if (
-                $numProcesses < $npMaxCurrentProcesses
-                && time() < $threshold - 5
-            ) {
+                // If max current processes isn't specified, make it 1/3 of all stations, rounded up.
+                // Recalculated on every pass, so stations started while the worker runs are picked up.
+                $npMaxCurrentProcesses = $this->environment->getNowPlayingMaxConcurrentProcesses()
+                    ?? (int) ceil(count($stationsByUpdated) / 3);
+
                 // Ensure a process is running for every active station.
                 $npThreshold = time() - $npDelayTime - rand(0, 5);
 
-                foreach ($this->getStationsToRun($npThreshold) as $shortName) {
+                foreach ($stationsByUpdated as $shortName => $updatedAt) {
                     if (count($this->processes) >= $npMaxCurrentProcesses) {
                         break;
                     }
+
+                    if ($updatedAt >= $npThreshold) {
+                        continue;
+                    }
+
                     if (isset($this->processes[$shortName])) {
                         continue;
                     }
@@ -115,9 +116,11 @@ final class NowPlayingCommand extends AbstractSyncRunnerCommand
         }
     }
 
-    private function getStationsToRun(
-        int $threshold
-    ): array {
+    /**
+     * @return array<string, int>
+     */
+    private function getStationsByUpdated(): array
+    {
         $lookupRaw = $this->nowPlayingCache->getLookup();
         $lookup = [];
         foreach ($lookupRaw as $stationRow) {
@@ -139,12 +142,7 @@ final class NowPlayingCommand extends AbstractSyncRunnerCommand
 
         asort($stationsByUpdated, SORT_NUMERIC);
 
-        return array_keys(
-            array_filter(
-                $stationsByUpdated,
-                fn($timestamp) => $timestamp < $threshold
-            )
-        );
+        return $stationsByUpdated;
     }
 
     private function start(

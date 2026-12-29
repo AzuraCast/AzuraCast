@@ -169,7 +169,7 @@ final class Liquidsoap extends AbstractLocalAdapter
     {
         $baseUrl ??= $this->router->getBaseUrl();
         return $baseUrl->withPath(
-            $baseUrl->getPath() . CustomUrls::getHlsUrl($station) . '/live.m3u8'
+            $baseUrl->getPath() . CustomUrls::getHlsUrl($station) . '/' . ConfigWriter::HLS_MAIN_PLAYLIST
         );
     }
 

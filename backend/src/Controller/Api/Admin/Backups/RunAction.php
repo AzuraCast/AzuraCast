@@ -11,6 +11,8 @@ use App\Http\ServerRequest;
 use App\Message\BackupMessage;
 use App\OpenApi;
 use App\Utilities\File;
+use App\Utilities\Types;
+use InvalidArgumentException;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\Messenger\MessageBus;
@@ -50,9 +52,11 @@ final readonly class RunAction implements SingleActionInterface
         $tempFile = File::generateTempPath('backup.log');
         touch($tempFile);
 
-        $storageLocationId = (int)($data['storage_location'] ?? 0);
-        if ($storageLocationId <= 0) {
-            $storageLocationId = null;
+        $storageLocationId = Types::intOrNull($data['storage_location'] ?? null);
+        if ($storageLocationId === null || $storageLocationId <= 0) {
+            throw new InvalidArgumentException(
+                'A storage location is required to trigger backups via the web interface.'
+            );
         }
 
         $message = new BackupMessage();

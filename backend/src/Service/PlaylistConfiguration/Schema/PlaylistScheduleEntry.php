@@ -17,7 +17,8 @@ use JsonSerializable;
  *     loop_once: bool,
  *     prevent_requests: bool,
  *     reset_queue_at_start: bool,
- *     reset_queue_recursive: bool
+ *     reset_queue_recursive: bool,
+ *     play_only_via_groups: bool
  * }
  */
 final class PlaylistScheduleEntry implements JsonSerializable
@@ -35,6 +36,7 @@ final class PlaylistScheduleEntry implements JsonSerializable
         public readonly bool $preventRequests,
         public readonly bool $resetQueueAtStart = false,
         public readonly bool $resetQueueRecursive = false,
+        public readonly bool $playOnlyViaGroups = false,
     ) {
     }
 
@@ -53,6 +55,7 @@ final class PlaylistScheduleEntry implements JsonSerializable
             preventRequests: Types::bool($data['prevent_requests'] ?? null),
             resetQueueAtStart: Types::bool($data['reset_queue_at_start'] ?? null),
             resetQueueRecursive: Types::bool($data['reset_queue_recursive'] ?? null),
+            playOnlyViaGroups: Types::bool($data['play_only_via_groups'] ?? null),
         );
     }
 
@@ -71,6 +74,7 @@ final class PlaylistScheduleEntry implements JsonSerializable
             'prevent_requests' => $this->preventRequests,
             'reset_queue_at_start' => $this->resetQueueAtStart,
             'reset_queue_recursive' => $this->resetQueueRecursive,
+            'play_only_via_groups' => $this->playOnlyViaGroups,
         ];
     }
 }

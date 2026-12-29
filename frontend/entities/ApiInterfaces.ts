@@ -133,6 +133,7 @@ export enum StationPermissions {
     RemoteRelays = "manage station remotes",
     Media = "manage station media",
     DeleteMedia = "delete station media",
+    Sftp = "manage station sftp users",
     Automation = "manage station automation",
     WebHooks = "manage station web hooks",
     Podcasts = "manage station podcasts",
@@ -283,9 +284,8 @@ export interface ApiAdminDebugQueue {
         | "high_priority"
         | "normal_priority"
         | "low_priority"
-        | "search_index"
         | "media"
-        | "podcast_media";
+        | "backup";
     count: number;
     url: string;
 }
@@ -1319,6 +1319,11 @@ export interface ApiStationPlaylistParentGroup {
      * @example "My Group"
      */
     name: string;
+    /**
+     * Whether this group or any group it is nested in has "Avoid Duplicate Artists/Titles" enabled.
+     * @example true
+     */
+    avoids_duplicates: boolean;
 }
 
 export interface ApiStationPlaylistQueue {
@@ -1621,6 +1626,16 @@ export interface ApiStationServiceStatus {
     backendRunning: boolean;
     /** @example true */
     frontendRunning: boolean;
+    /**
+     * Whether the station has been started since it was created or last disabled.
+     * @example true
+     */
+    stationHasStarted: boolean;
+    /**
+     * Whether the station has pending changes that require a restart.
+     * @example false
+     */
+    stationNeedsRestart: boolean;
 }
 
 export interface ApiStationStreamer {
@@ -1806,6 +1821,7 @@ export interface VueAppGlobals {
     locale: string;
     localeShort: string;
     localeWithDashes: string;
+    startOfWeek: number | null;
     timeConfig: object | null;
     apiCsrf: string | null;
     dashboardProps: VueDashboardGlobals | null;
@@ -2788,6 +2804,11 @@ export type StationSchedule = HasAutoIncrementId & {
      * @example false
      */
     reset_queue_recursive?: boolean;
+    /**
+     * While this schedule window is active, the playlist only plays via its playlist groups. It has no effect on playlists that are not members of a playlist group. With prevent_requests, the request queue is only blocked while the playlist can play.
+     * @example false
+     */
+    play_only_via_groups?: boolean;
 };
 
 /** Station streamers (DJ accounts) allowed to broadcast to a station. */
@@ -2909,7 +2930,7 @@ export type StorageLocation = HasAutoIncrementId & {
     /** The private key pass phrase for SFTP adapters */
     sftpPrivateKeyPassPhrase?: string | null;
     /** @example "120000" */
-    storageQuotaBytes?: any | null;
+    storageQuotaBytes?: any;
     /** @example "50 GB" */
     storageQuota?: string | null;
     /** @example "60000" */
@@ -2917,7 +2938,7 @@ export type StorageLocation = HasAutoIncrementId & {
     /** @example "1 GB" */
     storageUsed?: string;
     /** @example "120000" */
-    storageAvailableBytes?: any | null;
+    storageAvailableBytes?: any;
     /** @example "1 GB" */
     storageAvailable?: string;
 };
@@ -2954,6 +2975,8 @@ export type User = HasAutoIncrementId & {
     locale?: string | null;
     /** @example true */
     show_24_hour_time?: boolean | null;
+    /** @example true */
+    start_of_week?: number | null;
     /** @example "A1B2C3D4" */
     two_factor_secret?: string | null;
     /** @example 1609480800 */

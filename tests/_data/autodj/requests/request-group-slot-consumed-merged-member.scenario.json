@@ -1,0 +1,67 @@
+{
+  "description": "A scheduled sequential group whose members are merged song playlists (A with 3 tracks, B with 2), both with play_full_cycle=true, which merged playlists don't support since they play their whole cycle at once. A global request permitted by A's allowed_requests=any slot takes that slot's place and advances the rotation like for any regular member, so B's block plays next and A's block returns with the next group cycle.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "request-consumes-merged-member-slot",
+      "now": "2018-01-15T12:30:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "mR1",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "mR1",
+          "playlist_chain_refs": [],
+          "from_request": true
+        },
+        {
+          "entries": [
+            {
+              "playlist_ref": "b",
+              "media_ref": "b1",
+              "playlist_chain_refs": [
+                "grp",
+                "b"
+              ],
+              "from_request": false
+            },
+            {
+              "playlist_ref": "b",
+              "media_ref": "b2"
+            }
+          ]
+        },
+        {
+          "entries": [
+            {
+              "playlist_ref": "a",
+              "media_ref": "a1",
+              "playlist_chain_refs": [
+                "grp",
+                "a"
+              ],
+              "from_request": false
+            },
+            {
+              "playlist_ref": "a",
+              "media_ref": "a2"
+            },
+            {
+              "playlist_ref": "a",
+              "media_ref": "a3"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,6 @@ use FunctionalTester;
 class Api_Frontend_DashboardCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function checkDashboard(FunctionalTester $I): void

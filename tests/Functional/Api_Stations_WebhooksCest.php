@@ -10,7 +10,6 @@ use FunctionalTester;
 class Api_Stations_WebhooksCest extends CestAbstract
 {
     /**
-     * @before setupComplete
      * @before login
      */
     public function manageWebhooks(FunctionalTester $I): void

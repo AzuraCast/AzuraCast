@@ -27,7 +27,7 @@
                     class="col-md-4"
                     :field="r$.start_time"
                     :label="$gettext('Start Time')"
-                    :description="$gettext('To play once per day, set the start and end times to the same value.')"
+                    :description="$gettext('If the start and end times are the same, the playlist can play for 15 minutes from that time. For a single track, enable &quot;Only play one track at scheduled time&quot; on the Advanced tab.')"
                 >
                     <template #default="{id, model, fieldClass}">
                         <playlist-time
@@ -90,6 +90,15 @@
                 />
 
                 <form-group-checkbox
+                    v-if="isGroupMember"
+                    :id="'edit_form_play_only_via_groups_'+index"
+                    class="col-md-6"
+                    :field="r$.play_only_via_groups"
+                    :label="$gettext('Play Only via Playlist Groups')"
+                    :description="$gettext('While this scheduled window is active, this playlist only plays as part of its playlist groups. It does not play on its own. Blocking the request queue then only applies while this playlist can play.')"
+                />
+
+                <form-group-checkbox
                     v-if="form.source !== PlaylistSources.Requests"
                     :id="'edit_form_loop_once_'+index"
                     class="col-md-6"
@@ -104,7 +113,7 @@
                     class="col-md-6"
                     :field="r$.prevent_requests"
                     :label="$gettext('Block Request Queue While Active')"
-                    :description="$gettext('While this scheduled window is active, listener requests will not be played via the automatic request queue.')"
+                    :description="$gettext('While this scheduled window is active, listener requests are not accepted or played, unless a Request Queue playlist can play them.')"
                 />
 
                 <form-group-checkbox
@@ -157,11 +166,13 @@ interface PlaylistScheduleRow {
     prevent_requests: boolean;
     reset_queue_at_start: boolean;
     reset_queue_recursive: boolean;
+    play_only_via_groups: boolean;
 }
 
 const props = defineProps<{
     index: number;
     row: PlaylistScheduleRow;
+    isGroupMember: boolean;
 }>();
 
 const emit = defineEmits<(e: "remove") => void>();

@@ -59,6 +59,8 @@ final class Paginator implements IteratorAggregate, Countable
 
         $this->isAuthenticated = ($user !== null);
 
+        $this->paginator->setAllowOutOfRangePages(true);
+
         $params = $request->getQueryParams();
 
         $perPage = $params['rowCount'] ?? $params['per_page'] ?? null;
@@ -166,7 +168,7 @@ final class Paginator implements IteratorAggregate, Countable
         $pageLinks['first'] = $this->router->fromHereWithQuery(null, [], ['page' => 1]);
 
         $prevPage = $this->paginator->hasPreviousPage()
-            ? $this->paginator->getPreviousPage()
+            ? min($this->paginator->getPreviousPage(), $totalPages)
             : 1;
 
         $pageLinks['previous'] = $this->router->fromHereWithQuery(null, [], ['page' => $prevPage]);

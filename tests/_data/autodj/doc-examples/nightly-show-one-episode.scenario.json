@@ -1,0 +1,212 @@
+{
+  "description": "Doc example 'Nightly show', variation 'one episode per night': Story Time has the same schedule as Night Show (22:00-02:00) with play_only_via_groups and Only play one track at scheduled time. It plays one episode in the first cycle of every night, the group skips its slot for the rest of the night, and the next night continues with the next episode. While Night Show is disabled, Story Time does not play on its own and Daytime Music plays. Backs the variation of the matching example on the Playlist Group Examples docs page.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "one-episode-per-night",
+      "now": "2026-11-02T21:55:00+00:00",
+      "expect_sequence": [
+        {
+          "now": "2026-11-02T21:55:00+00:00",
+          "mode": "membership",
+          "media_any_of": [
+            "daytime1",
+            "daytime2",
+            "daytime3",
+            "daytime4",
+            "daytime5",
+            "daytime6"
+          ],
+          "playlist_chain_refs": []
+        },
+        {
+          "now": "2026-11-02T22:00:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "opener",
+          "media_ref": "opener1",
+          "playlist_chain_refs": [
+            "show",
+            "opener"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:01:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill1",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:05:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill2",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:09:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill3",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:13:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "story",
+          "media_ref": "story1",
+          "playlist_chain_refs": [
+            "show",
+            "story"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:23:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "opener",
+          "media_ref": "opener1",
+          "playlist_chain_refs": [
+            "show",
+            "opener"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:24:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill4",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:28:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill5",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:32:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill6",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-02T22:36:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "opener",
+          "media_ref": "opener1",
+          "playlist_chain_refs": [
+            "show",
+            "opener"
+          ]
+        },
+        {
+          "now": "2026-11-03T12:00:00+00:00",
+          "mode": "membership",
+          "media_any_of": [
+            "daytime1",
+            "daytime2",
+            "daytime3",
+            "daytime4",
+            "daytime5",
+            "daytime6"
+          ],
+          "playlist_chain_refs": []
+        },
+        {
+          "now": "2026-11-03T22:00:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "opener",
+          "media_ref": "opener1",
+          "playlist_chain_refs": [
+            "show",
+            "opener"
+          ]
+        },
+        {
+          "now": "2026-11-03T22:01:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill1",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-03T22:05:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill2",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-03T22:09:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "chill",
+          "media_ref": "chill3",
+          "playlist_chain_refs": [
+            "show",
+            "chill"
+          ]
+        },
+        {
+          "now": "2026-11-03T22:13:00+00:00",
+          "mode": "exact",
+          "playlist_ref": "story",
+          "media_ref": "story2",
+          "playlist_chain_refs": [
+            "show",
+            "story"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "story-time-does-not-play-on-its-own-while-show-is-disabled",
+      "now": "2026-11-02T22:30:00+00:00",
+      "expect_sequence": [
+        {
+          "playlist_enabled_by_ref": {
+            "show": false
+          },
+          "mode": "membership",
+          "media_any_of": [
+            "daytime1",
+            "daytime2",
+            "daytime3",
+            "daytime4",
+            "daytime5",
+            "daytime6"
+          ],
+          "playlist_chain_refs": []
+        }
+      ]
+    }
+  ]
+}

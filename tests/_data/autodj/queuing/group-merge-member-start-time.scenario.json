@@ -1,0 +1,258 @@
+{
+  "description": "A sequential Once-Per-Hour (:58) group with the 'merge' backend option and no schedule. Every block starts with 'Opener' (180 s) and 'Opener Outro' (10 s), so the members after them start 3:10 after the block's first row. Those members have their own schedules (UTC) and are checked at their own start, not at the block's start. 'Morning News' (08:00-08:30) plays in the 07:58 block, which reaches it at 08:01:10. 'Traffic Report' (10:02-10:30) is left out of the 09:58:00 block (reached at 10:01:10) and the 09:58:34 block (10:01:44, 16 s before its window), but plays in the 09:58:45 block (10:01:55) and the 09:58:35 block (10:01:45, exactly 15 s before), since a window opening within 15 s after a member's start counts as open. 'Day Show' (12:00-15:00) plays in the 13:58 block, but not in the 14:58 block, which reaches it at 15:01:10. 'Evening Special' (16:00-19:00, loop once) plays in the 15:58 block and not in the 16:58 and 17:58 blocks. 'Late Show', a merged group of 'Late Show Recording' (600 s) and 'Late Show Outro' (10 s) scheduled 22:00-22:30 with reset at start, adds both rows to the 21:58 block. The scheduled members never play outside the block, since their unscheduled group covers them.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "window-opens-between-block-start-and-member-start-plays-member",
+      "now": "2026-12-05T07:58:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener",
+              "playlist_chain_refs": [
+                "hourly",
+                "opener"
+              ]
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro",
+              "playlist_chain_refs": [
+                "hourly",
+                "opener-outro"
+              ]
+            },
+            {
+              "playlist_ref": "morning-news",
+              "media_ref": "mMorningNews",
+              "playlist_chain_refs": [
+                "hourly",
+                "morning-news"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member-start-before-window-skips-member",
+      "now": "2026-12-05T09:58:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member-start-5-seconds-before-window-plays-member-within-start-tolerance",
+      "now": "2026-12-05T09:58:45+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            },
+            {
+              "playlist_ref": "traffic-report",
+              "media_ref": "mTrafficReport",
+              "playlist_chain_refs": [
+                "hourly",
+                "traffic-report"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member-start-exactly-15-seconds-before-window-plays-member-at-start-tolerance-limit",
+      "now": "2026-12-05T09:58:35+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            },
+            {
+              "playlist_ref": "traffic-report",
+              "media_ref": "mTrafficReport",
+              "playlist_chain_refs": [
+                "hourly",
+                "traffic-report"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member-start-16-seconds-before-window-skips-member-past-start-tolerance",
+      "now": "2026-12-05T09:58:34+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "window-closes-between-block-start-and-member-start-skips-member",
+      "now": "2026-12-05T13:58:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            },
+            {
+              "playlist_ref": "day-show",
+              "media_ref": "mDayShow",
+              "playlist_chain_refs": [
+                "hourly",
+                "day-show"
+              ]
+            }
+          ]
+        },
+        {
+          "now": "2026-12-05T14:58:00+00:00",
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "loop-once-member-plays-only-in-first-block-of-its-window",
+      "now": "2026-12-05T15:58:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            },
+            {
+              "playlist_ref": "evening-special",
+              "media_ref": "mEveningSpecial",
+              "playlist_chain_refs": [
+                "hourly",
+                "evening-special"
+              ]
+            }
+          ]
+        },
+        {
+          "now": "2026-12-05T16:58:00+00:00",
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-05T17:58:00+00:00",
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "scheduled-merged-group-member-with-reset-at-start-plays-both-rows",
+      "now": "2026-12-05T21:58:00+00:00",
+      "expect_sequence": [
+        {
+          "entries": [
+            {
+              "playlist_ref": "opener",
+              "media_ref": "mOpener"
+            },
+            {
+              "playlist_ref": "opener-outro",
+              "media_ref": "mOpenerOutro"
+            },
+            {
+              "playlist_ref": "late-show-recording",
+              "media_ref": "mLateShowRecording",
+              "playlist_chain_refs": [
+                "hourly",
+                "late-show",
+                "late-show-recording"
+              ]
+            },
+            {
+              "playlist_ref": "late-show-outro",
+              "media_ref": "mLateShowOutro",
+              "playlist_chain_refs": [
+                "hourly",
+                "late-show",
+                "late-show-outro"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

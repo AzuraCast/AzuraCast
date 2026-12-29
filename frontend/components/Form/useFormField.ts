@@ -3,12 +3,7 @@ import { reactiveComputed } from "@vueuse/core";
 import { computed, UnwrapNestedRefs, WritableComputedRef } from "vue";
 
 export type ModelFormField =
-    | string
-    | number
-    | boolean
-    | Array<any>
-    | null
-    | undefined;
+    string | number | boolean | Array<any> | null | undefined;
 
 export type ValidatedField<T = ModelFormField> = RegleFieldStatus<T>;
 

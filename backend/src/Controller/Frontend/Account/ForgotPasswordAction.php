@@ -78,7 +78,8 @@ final readonly class ForgotPasswordAction implements SingleActionInterface
                     $router->named(
                         routeName: 'account:login-token',
                         routeParams: ['token' => $token]
-                    )
+                    ),
+                    absolute: true
                 );
 
                 $email->text(

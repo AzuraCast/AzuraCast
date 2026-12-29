@@ -175,6 +175,7 @@ final class PlaylistConfigurationExporter
                 preventRequests: $schedule->prevent_requests,
                 resetQueueAtStart: $schedule->reset_queue_at_start,
                 resetQueueRecursive: $schedule->reset_queue_recursive,
+                playOnlyViaGroups: $schedule->play_only_via_groups,
             );
         }
 

@@ -16,6 +16,7 @@ use App\Exception\CannotProcessMediaException;
 use App\Message\AddNewMediaMessage;
 use App\Message\ProcessCoverArtMessage;
 use App\Message\ReprocessMediaMessage;
+use Intervention\Image\Exceptions\ImageException;
 use Symfony\Component\Filesystem\Filesystem;
 
 final class MediaProcessor
@@ -50,7 +51,7 @@ final class MediaProcessor
             }
         } catch (CannotProcessMediaException $e) {
             $this->logger->error(
-                $e->getMessage(),
+                $e->getMessageWithPath(),
                 [
                     'exception' => $e,
                 ]
@@ -81,6 +82,8 @@ final class MediaProcessor
 
                 $this->mediaRepo->loadFromFile($record, $localPath, $fs);
 
+                $fs->upload($localPath, $path);
+
                 $record->mtime = time();
                 $this->em->persist($record);
                 $this->em->flush();
@@ -96,6 +99,11 @@ final class MediaProcessor
                     $path,
                     file_get_contents($localPath) ?: ''
                 );
+
+                $fs->upload($localPath, $path);
+
+                $this->unprocessableMediaRepo->clearForPath($storageLocation, $path);
+
                 return null;
             }
 
@@ -110,9 +118,13 @@ final class MediaProcessor
                 $e->getMessage()
             );
 
+            // Still store the file, so it can be listed as unprocessable
+            $fs->upload($localPath, $path);
+
             throw $e;
         } finally {
-            $fs->uploadAndDeleteOriginal($localPath, $path);
+            @unlink($localPath);
+
             $this->mediaListCache->clearCache($storageLocation);
         }
     }
@@ -154,6 +166,7 @@ final class MediaProcessor
                     $storageLocation,
                     $path
                 );
+                $this->unprocessableMediaRepo->clearForPath($storageLocation, $path);
                 return null;
             }
 
@@ -233,10 +246,17 @@ final class MediaProcessor
         $folderHash = StationMedia::getFolderHashForPath($path);
         $destPath = StationMedia::getFolderArtPath($folderHash);
 
-        $fs->write(
-            $destPath,
-            AlbumArt::resize($contents)
-        );
+        try {
+            $fs->write(
+                $destPath,
+                AlbumArt::resize($contents)
+            );
+        } catch (ImageException $e) {
+            throw CannotProcessMediaException::forPath(
+                $path,
+                sprintf('Cover art could not be decoded: %s', $e->getMessage())
+            );
+        }
 
         $this->mediaListCache->clearCache($storageLocation);
     }

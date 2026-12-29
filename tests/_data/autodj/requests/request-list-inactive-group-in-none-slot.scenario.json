@@ -1,0 +1,18 @@
+{
+  "description": "An allowed_requests: none slot only holds back the playlists that can play through it. The Show (09:00-11:00) plays Music A, B and C through any slots, and also holds three blocks in none slots, each containing one of them. The Disabled Block can't play, and the Show skips the Scheduled Block outside of its own 15:00-16:00 window, so their none slots don't hold back Music A and C. The Enabled Block plays through its none slot, which holds back Music B, even though the Show also plays Music B through an any slot.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "none-slot-only-holds-back-playlists-playing-through-it",
+      "now": "2026-12-07T10:00:00+00:00",
+      "expect_requestable": {
+        "music_a": true,
+        "music_b": false,
+        "music_c": true
+      }
+    }
+  ]
+}

@@ -79,7 +79,7 @@ final class ProfileEditController extends StationsController
         return $response->withJson(Status::updated());
     }
 
-    private function getContext(ServerRequest $request): array
+    protected function getContext(ServerRequest $request): array
     {
         $context = [
             AbstractNormalizer::GROUPS => [

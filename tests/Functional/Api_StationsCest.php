@@ -27,5 +27,30 @@ class Api_StationsCest extends CestAbstract
         $I->seeResponseContainsJson([
             'name' => $testStation->name,
         ]);
+
+        $expectedServiceStatus = [
+            'stationHasStarted' => $testStation->has_started,
+            'stationNeedsRestart' => $testStation->needs_restart,
+        ];
+
+        $I->sendGET('/api/station/' . $stationId . '/status');
+        $I->seeResponseCodeIsSuccessful();
+        $I->seeResponseMatchesJsonType([
+            'backendRunning' => 'boolean',
+            'frontendRunning' => 'boolean',
+            'stationHasStarted' => 'boolean',
+            'stationNeedsRestart' => 'boolean',
+        ]);
+        $I->seeResponseContainsJson($expectedServiceStatus);
+
+        $I->sendGET('/api/station/' . $stationId . '/profile');
+        $I->seeResponseCodeIsSuccessful();
+        $I->seeResponseMatchesJsonType([
+            'stationHasStarted' => 'boolean',
+            'stationNeedsRestart' => 'boolean',
+        ], '$.services');
+        $I->seeResponseContainsJson([
+            'services' => $expectedServiceStatus,
+        ]);
     }
 }

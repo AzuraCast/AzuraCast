@@ -310,6 +310,9 @@ final class InMemoryEntityHydrator
                 $schedule->reset_queue_recursive = Types::bool(
                     $scheduleData['reset_queue_recursive'] ?? $schedule->reset_queue_recursive
                 );
+                $schedule->play_only_via_groups = Types::bool(
+                    $scheduleData['play_only_via_groups'] ?? $schedule->play_only_via_groups
+                );
 
                 self::setId($schedule, $this->scheduleIdSeq++);
 

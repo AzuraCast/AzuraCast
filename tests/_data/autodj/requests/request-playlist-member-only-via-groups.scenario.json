@@ -1,0 +1,73 @@
+{
+  "description": "A Requests-source playlist whose own schedule item (08:00-10:00) has play_only_via_groups set is a member of a group scheduled 09:30-22:00. Before the group window it cannot play on its own, so it does not control the request queue and the global request queue plays the pending request. While the group window covers its item it serves the request via the group. Outside its own window the global request queue plays it.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "own-window-group-only-global-queue-plays-request",
+      "now": "2026-11-02T09:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m4",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m4",
+          "from_request": true,
+          "playlist_chain_refs": []
+        }
+      ]
+    },
+    {
+      "name": "own-window-covered-by-group-plays-via-group",
+      "now": "2026-11-02T09:45:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m4",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "requests",
+          "media_ref": "m4",
+          "from_request": true,
+          "playlist_chain_refs": [
+            "clock",
+            "requests"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "outside-own-window-global-queue-plays-request",
+      "now": "2026-11-02T12:00:00+00:00",
+      "runtime": {
+        "requests": [
+          {
+            "media_ref": "m4",
+            "skip_delay": true
+          }
+        ]
+      },
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "media_ref": "m4",
+          "from_request": true,
+          "playlist_chain_refs": []
+        }
+      ]
+    }
+  ]
+}

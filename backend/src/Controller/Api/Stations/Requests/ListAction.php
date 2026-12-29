@@ -7,15 +7,12 @@ namespace App\Controller\Api\Stations\Requests;
 use App\Controller\Api\Stations\AbstractSearchableListAction;
 use App\Entity\Api\StationRequest;
 use App\Entity\ApiGenerator\SongApiGenerator;
-use App\Entity\Station;
+use App\Entity\Repository\StationRequestRepository;
 use App\Entity\StationMedia;
-use App\Entity\StationPlaylist;
 use App\Exception\StationUnsupportedException;
 use App\Http\Response;
 use App\Http\ServerRequest;
 use App\OpenApi;
-use App\Radio\AutoDJ\Scheduler;
-use Carbon\CarbonImmutable;
 use OpenApi\Attributes as OA;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -46,7 +43,7 @@ use Psr\Http\Message\ResponseInterface;
 final class ListAction extends AbstractSearchableListAction
 {
     public function __construct(
-        private readonly Scheduler $scheduler,
+        private readonly StationRequestRepository $requestRepo,
         SongApiGenerator $songApiGenerator,
         CacheItemPoolInterface $psr6Cache,
     ) {
@@ -60,7 +57,7 @@ final class ListAction extends AbstractSearchableListAction
     ): ResponseInterface {
         $station = $request->getStation();
 
-        $playlists = $this->getPlaylists($station);
+        $playlists = $this->requestRepo->getRequestablePlaylistIds($station);
         if (empty($playlists)) {
             throw StationUnsupportedException::requests();
         }
@@ -87,43 +84,5 @@ final class ListAction extends AbstractSearchableListAction
         );
 
         return $paginator->write($response);
-    }
-
-    /**
-     * @param Station $station
-     * @return int[]
-     */
-    private function getPlaylists(
-        Station $station
-    ): array {
-        $item = $this->psr6Cache->getItem('station_' . $station->id . '_requestable_playlists');
-
-        if (!$item->isHit()) {
-            $playlists = $this->em->createQuery(
-                <<<DQL
-                SELECT sp FROM App\Entity\StationPlaylist sp
-                WHERE sp.station = :station
-                AND sp.is_enabled = 1 AND sp.include_in_requests = 1
-                DQL
-            )->setParameter('station', $station)
-                ->toIterable();
-
-            $ids = [];
-            $now = CarbonImmutable::now($station->getTimezoneObject());
-
-            /** @var StationPlaylist $playlist */
-            foreach ($playlists as $playlist) {
-                if ($this->scheduler->isPlaylistScheduledToPlayNow($playlist, $now, true)) {
-                    $ids[] = $playlist->id;
-                }
-            }
-
-            $item->set($ids);
-            $item->expiresAfter(600);
-
-            $this->psr6Cache->save($item);
-        }
-
-        return $item->get();
     }
 }

@@ -6,13 +6,12 @@ namespace App\Webhook\Connector;
 
 use App\Container\LoggerAwareTrait;
 use App\Entity\Api\NowPlaying\NowPlaying;
+use App\Entity\Repository\SettingsRepository;
 use App\Entity\StationWebhook;
 use App\Service\GuzzleFactory;
 use App\Utilities\Arrays;
 use App\Utilities\Types;
-use App\Utilities\UserUrlFilter;
 use GuzzleHttp\Client;
-use GuzzleHttp\RequestOptions;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 
@@ -22,15 +21,17 @@ abstract class AbstractConnector implements ConnectorInterface
 
     public const string RATE_LIMIT_KEY = 'rate_limit';
 
-    protected readonly Client $httpClient;
+    protected readonly Client $userUrlHttpClient;
 
     public function __construct(
-        GuzzleFactory $httpFactory,
-        protected readonly UserUrlFilter $userUrlFilter
+        SettingsRepository $settingsRepository,
+        GuzzleFactory $guzzleFactory
     ) {
-        $this->httpClient = $httpFactory->buildClient([
-            RequestOptions::ALLOW_REDIRECTS => false,
-        ]);
+        $settings = $settingsRepository->readSettings();
+
+        $this->userUrlHttpClient = $settings->filter_local_user_urls
+            ? $guzzleFactory->buildUserUrlClient(context: 'Web Hooks')
+            : $guzzleFactory->buildClient();
     }
 
     /**

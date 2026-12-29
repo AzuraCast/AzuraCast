@@ -9,6 +9,8 @@ use App\Entity\Repository\StorageLocationRepository;
 use App\Entity\Station;
 use App\Entity\StorageLocation;
 use App\Flysystem\StationFilesystems;
+use App\Radio\Backend\Liquidsoap\ConfigWriter;
+use App\Utilities\Json;
 use Exception;
 use League\Flysystem\StorageAttributes;
 use Symfony\Component\Finder\Finder;
@@ -32,6 +34,7 @@ final class CleanupStorageTask extends AbstractTask
             try {
                 /** @var Station $station */
                 $this->cleanStationTempFiles($station);
+                $this->cleanStationHlsFiles($station);
             } catch (Throwable $e) {
                 $this->logger->error($e->getMessage(), [
                     'station' => (string)$station,
@@ -68,6 +71,72 @@ final class CleanupStorageTask extends AbstractTask
                 @unlink($filePath);
             }
         }
+    }
+
+    public function cleanStationHlsFiles(Station $station): void
+    {
+        $hlsDir = $station->getRadioHlsDir();
+        if (!is_dir($hlsDir)) {
+            return;
+        }
+
+        $keepFiles = ($station->enable_hls && $station->backend_type->isEnabled())
+            ? [
+                ConfigWriter::HLS_MAIN_PLAYLIST,
+                ...$this->getHlsSegmentsToResume($station),
+            ]
+            : [];
+
+        $backendConfig = $station->backend_config;
+        $segmentsCount = $backendConfig->hls_segments_in_playlist + $backendConfig->hls_segments_overhead;
+        $segmentsDuration = $backendConfig->hls_segment_length * $segmentsCount;
+
+        // Keeping an hour more as safety margin
+        $leftoverFiles = (new Finder())
+            ->files()
+            ->depth(0)
+            ->in($hlsDir)
+            ->date(sprintf('before %d seconds ago', 3600 + $segmentsDuration))
+            ->notName($keepFiles);
+
+        foreach ($leftoverFiles as $file) {
+            @unlink($file->getPathname());
+        }
+    }
+
+    /**
+     * Segments Liquidsoap saved when it stopped.
+     * LS resumes its playlists from them after a restart.
+     *
+     * @return string[]
+     */
+    private function getHlsSegmentsToResume(Station $station): array
+    {
+        $stateFile = ConfigWriter::getHlsStateFile($station);
+        if (!is_file($stateFile)) {
+            return [];
+        }
+
+        // On failed resumes LS keeps the state and writes new files
+        $filesWrittenSinceStop = (new Finder())
+            ->files()
+            ->depth(0)
+            ->in($station->getRadioHlsDir())
+            ->date('after @' . filemtime($stateFile));
+
+        if ($filesWrittenSinceStop->hasResults()) {
+            return [];
+        }
+
+        $segmentFiles = [];
+        foreach (Json::loadFromFile($stateFile, false)['segments'] ?? [] as $streamSegments) {
+            $segmentFiles = [
+                ...$segmentFiles,
+                ...array_column($streamSegments, 'filename'),
+            ];
+        }
+
+        return array_map(basename(...), $segmentFiles);
     }
 
     private function cleanMediaStorageLocation(StorageLocation $storageLocation): void

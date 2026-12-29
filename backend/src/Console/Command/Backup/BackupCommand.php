@@ -58,16 +58,16 @@ final class BackupCommand extends AbstractDatabaseCommand
         $tmpPath = null;
         $tempFilesToCleanup = [];
 
-        if (Path::isAbsolute($path)) {
+        if ($storageLocationId === null) {
+            if (!Path::isAbsolute($path)) {
+                $io->error('You must specify an absolute path if omitting a storage location.');
+                return 1;
+            }
+
             $destPath = $path;
             $storageLocation = null;
             $fs = null;
         } else {
-            if (null === $storageLocationId) {
-                $io->error('You must specify a storage location when providing a relative path.');
-                return 1;
-            }
-
             $storageLocation = $this->storageLocationRepo->findByType(
                 StorageLocationTypes::Backup,
                 $storageLocationId

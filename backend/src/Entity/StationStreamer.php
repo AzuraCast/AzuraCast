@@ -69,7 +69,7 @@ final class StationStreamer implements
     #[
         OA\Property(example: ""),
         ORM\Column(length: 255),
-        Attributes\AuditIgnore
+        Attributes\AuditRedact
     ]
     public string $streamer_password {
         // @phpstan-ignore propertyGetHook.noRead

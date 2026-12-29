@@ -6,13 +6,13 @@ namespace App\Webhook\Connector;
 
 use App\Entity\Api\NowPlaying\NowPlaying;
 use App\Entity\Repository\ListenerRepository;
+use App\Entity\Repository\SettingsRepository;
 use App\Entity\Station;
 use App\Entity\StationWebhook;
 use App\Http\RouterInterface;
 use App\Service\GuzzleFactory;
 use App\Utilities\Time;
 use App\Utilities\Types;
-use App\Utilities\UserUrlFilter;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\RequestOptions;
@@ -21,12 +21,15 @@ use Psr\Http\Message\UriInterface;
 final class MatomoAnalytics extends AbstractConnector
 {
     public function __construct(
-        GuzzleFactory $httpFactory,
-        UserUrlFilter $userUrlFilter,
+        SettingsRepository $settingsRepository,
+        GuzzleFactory $guzzleFactory,
         private readonly RouterInterface $router,
         private readonly ListenerRepository $listenerRepo
     ) {
-        parent::__construct($httpFactory, $userUrlFilter);
+        parent::__construct(
+            settingsRepository: $settingsRepository,
+            guzzleFactory: $guzzleFactory
+        );
     }
 
     protected function webhookShouldTrigger(StationWebhook $webhook, array $triggers = []): bool
@@ -45,13 +48,10 @@ final class MatomoAnalytics extends AbstractConnector
     ): void {
         $config = $webhook->config ?? [];
 
-        $matomoUrl = $this->userUrlFilter->filterSensitiveUserUrl(
-            $config['matomo_url'] ?? null,
-            'Matomo URL'
-        );
+        $matomoUrl = Types::stringOrNull($config['matomo_url'] ?? null, true);
         $siteId = Types::intOrNull($config['site_id']);
 
-        if (null === $siteId) {
+        if (null === $siteId || null === $matomoUrl) {
             throw $this->incompleteConfigException($webhook);
         }
 
@@ -163,7 +163,7 @@ final class MatomoAnalytics extends AbstractConnector
             $jsonBody['token_auth'] = $apiToken;
         }
 
-        $response = $this->httpClient->post($apiUrl, [
+        $response = $this->userUrlHttpClient->post($apiUrl, [
             RequestOptions::JSON => $jsonBody,
         ]);
 

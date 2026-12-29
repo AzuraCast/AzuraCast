@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Entity\Api\ResolvableUrl;
+use App\Entity\Attributes\AuditRedact;
 use App\Entity\Interfaces\EntityGroupsInterface;
 use App\Radio\Backend\Liquidsoap\EncodableInterface;
 use App\Radio\Backend\Liquidsoap\EncodingFormat;
@@ -124,7 +125,8 @@ final class StationMount implements
     #[
         OA\Property(example: "https://radio.example.com:8000/radio.mp3"),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL]),
+        AuditRedact
     ]
     public ?string $relay_url = null {
         set => $this->truncateNullableString($value);
@@ -141,7 +143,8 @@ final class StationMount implements
     #[
         OA\Property(example: ""),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL]),
+        AuditRedact
     ]
     public ?string $authhash = null {
         set => $this->truncateNullableString($value);

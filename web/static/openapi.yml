@@ -5,7 +5,7 @@ info:
   license:
     name: 'GNU Affero General Public License v3.0 or later'
     url: 'https://www.gnu.org/licenses/agpl-3.0.txt'
-  version: 0.24.3
+  version: 0.24.4
 servers:
   -
     url: 'https://demo.azuracast.com/api'
@@ -9179,6 +9179,7 @@ components:
         - locale
         - localeShort
         - localeWithDashes
+        - startOfWeek
         - timeConfig
         - apiCsrf
         - dashboardProps
@@ -9192,6 +9193,9 @@ components:
           type: string
         localeWithDashes:
           type: string
+        startOfWeek:
+          type: integer
+          nullable: true
         timeConfig:
           type: object
           nullable: true
@@ -10967,6 +10971,10 @@ components:
               type: boolean
               example: true
               nullable: true
+            start_of_week:
+              type: integer
+              example: true
+              nullable: true
             two_factor_secret:
               type: string
               example: A1B2C3D4
@@ -11059,6 +11067,7 @@ components:
         - 'manage station remotes'
         - 'manage station media'
         - 'delete station media'
+        - 'manage station sftp users'
         - 'manage station automation'
         - 'manage station web hooks'
         - 'manage station podcasts'
@@ -11074,6 +11083,7 @@ components:
         - RemoteRelays
         - Media
         - DeleteMedia
+        - Sftp
         - Automation
         - WebHooks
         - Podcasts

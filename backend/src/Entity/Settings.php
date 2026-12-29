@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Doctrine\Generator\UuidV6Generator;
 use App\Entity\Api\Admin\UpdateDetails;
+use App\Entity\Attributes\AuditRedact;
 use App\Entity\Enums\AnalyticsLevel;
 use App\Entity\Enums\IpSources;
 use App\Enums\SupportedThemes;
@@ -49,7 +50,8 @@ final class Settings implements Stringable
         ORM\Column(type: 'guid', unique: true),
         ORM\Id,
         ORM\GeneratedValue(strategy: 'CUSTOM'),
-        ORM\CustomIdGenerator(UuidV6Generator::class)
+        ORM\CustomIdGenerator(UuidV6Generator::class),
+        AuditRedact
     ]
     public string $app_unique_identifier {
         get {
@@ -289,7 +291,8 @@ final class Settings implements Stringable
             example: "SAMPLE-API-KEY"
         ),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups(self::GROUP_GENERAL)
+        Serializer\Groups(self::GROUP_GENERAL),
+        AuditRedact
     ]
     public ?string $last_fm_api_key = null {
         set => $this->truncateNullableString($value, 255, true);
@@ -461,7 +464,8 @@ final class Settings implements Stringable
     #[
         OA\Property(description: "The license key for the Maxmind Geolite download.", example: ""),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups(self::GROUP_GEO_IP)
+        Serializer\Groups(self::GROUP_GEO_IP),
+        AuditRedact
     ]
     public ?string $geolite_license_key = null {
         get => Types::stringOrNull($this->geolite_license_key, true);
@@ -524,7 +528,8 @@ final class Settings implements Stringable
     #[
         OA\Property(description: "The username when connecting to SMTP mail.", example: "username"),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups(self::GROUP_GENERAL)
+        Serializer\Groups(self::GROUP_GENERAL),
+        AuditRedact
     ]
     public ?string $mail_smtp_username = '' {
         set => $this->truncateNullableString($value);
@@ -533,7 +538,8 @@ final class Settings implements Stringable
     #[
         OA\Property(description: "The password when connecting to SMTP mail.", example: "password"),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups(self::GROUP_GENERAL)
+        Serializer\Groups(self::GROUP_GENERAL),
+        AuditRedact
     ]
     public ?string $mail_smtp_password = '';
 

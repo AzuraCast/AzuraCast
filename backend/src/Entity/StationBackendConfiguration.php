@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Doctrine\AbstractArrayEntity;
+use App\Entity\Attributes\AuditRedact;
 use App\Entity\Enums\StationBackendPerformanceModes;
 use App\Radio\Backend\Liquidsoap\EncodingFormat;
 use App\Radio\Enums\AudioProcessingMethods;
@@ -145,7 +146,10 @@ final class StationBackendConfiguration extends AbstractArrayEntity
         set (bool|string|null $value) => Types::bool($value);
     }
 
-    #[OA\Property]
+    #[
+        OA\Property,
+        AuditRedact
+    ]
     public ?string $stereo_tool_license_key = null {
         set => Types::stringOrNull($value, true);
     }

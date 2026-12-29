@@ -44,7 +44,7 @@ final class RadioDe extends AbstractConnector
             'album' => $np->now_playing?->song?->album,
         ];
 
-        $response = $this->httpClient->get(
+        $response = $this->userUrlHttpClient->get(
             'https://api.radio.de/info/v2/pushmetadata/playingsong',
             [
                 'query' => $messageBody,

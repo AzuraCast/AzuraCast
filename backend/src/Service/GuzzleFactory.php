@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Service\Guzzle\UserUrlMiddleware;
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
 
@@ -14,28 +15,54 @@ final readonly class GuzzleFactory
     ) {
     }
 
-    public function withConfig(array $defaultConfig): self
-    {
-        return new self($defaultConfig);
+    /**
+     * Build a client with the supplied custom configuration merged into the default.
+     *
+     * @param array|callable(array $config): array $config
+     * @return Client
+     */
+    public function buildClient(
+        array|callable $config = []
+    ): Client {
+        if (is_array($config)) {
+            $clientConfig = array_merge($this->defaultConfig, $config);
+        } else {
+            $clientConfig = $config($this->defaultConfig);
+        }
+
+        return new Client($clientConfig);
     }
 
-    public function withAddedConfig(array $config): self
-    {
-        return new self(array_merge($this->defaultConfig, $config));
-    }
+    /**
+     * Build a client that includes the user URL filtering middleware.
+     *
+     * @param array|callable(array $config): array $config
+     * @param string|null $context
+     * @return Client
+     */
+    public function buildUserUrlClient(
+        array|callable $config = [],
+        ?string $context = null
+    ): Client {
+        return $this->buildClient(function (array $defaultConfig) use ($config, $context): array {
+            if (is_array($config)) {
+                $config = array_merge($defaultConfig, $config);
+            } else {
+                $config = $config($defaultConfig);
+            }
 
-    public function getDefaultConfig(): array
-    {
-        return $this->defaultConfig;
-    }
+            /** @var HandlerStack $handler */
+            $handler = $config['handler'] ?? HandlerStack::create();
 
-    public function getHandlerStack(): HandlerStack
-    {
-        return $this->defaultConfig['handler'] ?? HandlerStack::create();
-    }
+            $handler->after(
+                'allow_redirects',
+                UserUrlMiddleware::middleware($context),
+                UserUrlMiddleware::MIDDLEWARE_NAME
+            );
 
-    public function buildClient(array $config = []): Client
-    {
-        return new Client(array_merge($this->defaultConfig, $config));
+            $config['handler'] = $handler;
+
+            return $config;
+        });
     }
 }

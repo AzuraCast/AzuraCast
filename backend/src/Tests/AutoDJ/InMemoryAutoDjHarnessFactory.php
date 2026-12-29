@@ -17,11 +17,10 @@ use App\Radio\AutoDJ\PlaylistQueueResetter;
 use App\Radio\AutoDJ\QueueBuilder;
 use App\Radio\AutoDJ\RecentSongHistory;
 use App\Radio\AutoDJ\Scheduler;
+use App\Service\GuzzleFactory;
 use App\Tests\AutoDJ\Scenario\ScenarioRuntime;
-use App\Utilities\UserUrlFilter;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
-use GuzzleHttp\Client;
 use Mockery;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
@@ -74,8 +73,7 @@ final class InMemoryAutoDjHarnessFactory
             $spmRepo,
             $requestRepo,
             $queueRepo,
-            new UserUrlFilter(),
-            new Client()
+            new GuzzleFactory()
         );
         $queueBuilder->setEntityManager($entityManager);
         $queueBuilder->setLogger($logger);

@@ -46,12 +46,9 @@ final class Mastodon extends AbstractSocialConnector
                 'visibility' => $visibility,
             ];
 
-            $response = $this->httpClient->request(
+            $response = $this->userUrlHttpClient->request(
                 'POST',
-                $this->userUrlFilter->filterSensitiveUserUrl(
-                    $instanceUri->withPath('/api/v1/statuses'),
-                    'Mastodon Instance URL'
-                ),
+                $instanceUri->withPath('/api/v1/statuses'),
                 [
                     'headers' => [
                         'Authorization' => 'Bearer ' . $accessToken,

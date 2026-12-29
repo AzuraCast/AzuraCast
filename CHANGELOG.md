@@ -11,6 +11,29 @@ release channel, you can take advantage of these new features and fixes.
 
 ---
 
+# AzuraCast 0.24.4 (Dec 29, 2026)
+
+This release includes several important security fixes.
+
+## Code Quality/Technical Changes
+
+- Audit logs will more reliably track array values (i.e. frontend/backend config) and will redact secrets.
+
+- A new permission, "Manage Station SFTP Users", has been created that is separate from the "Manage Station Media" and
+  "Delete Station Media" permission. Existing users who have been granted the "Delete Station Media" permission are
+  automatically added to the SFTP users group, as they previously had access to that functionality.
+
+- Backups can only use arbitrary file paths if they're started from the CLI (where it may be necessary to back up to a
+  non-storage-location place). If started from the web UI, you must supply a Storage Location.
+
+## Bug Fixes
+
+- The link in "Reset Password" e-mails is now correctly an absolute link again.
+
+- Improve the enforcement of login token expiry.
+
+---
+
 # AzuraCast 0.24.3 (Dec 22, 2026)
 
 This release is solely intended as a bugfix release to address a small but important bug affecting new installations.

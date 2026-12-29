@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Doctrine\Event;
 
 use App\Entity\Attributes\Auditable;
+use App\Entity\Attributes\AuditCustomize;
 use App\Entity\Attributes\AuditIgnore;
+use App\Entity\Attributes\AuditRedact;
 use App\Entity\AuditLog as AuditLogEntity;
 use App\Entity\Enums\AuditLogOperations;
 use App\Entity\Interfaces\IdentifiableEntityInterface;
@@ -18,6 +20,7 @@ use Doctrine\ORM\Proxy\DefaultProxyClassNameResolver;
 use Doctrine\ORM\UnitOfWork;
 use ReflectionClass;
 use ReflectionObject;
+use ReflectionProperty;
 use Stringable;
 
 /**
@@ -82,8 +85,8 @@ final class AuditLog implements EventSubscriber
         foreach ($collections as [$changeType, $collection]) {
             foreach ($collection as $entity) {
                 // Check that the entity being managed is "Auditable".
-                $reflectionClass = new ReflectionObject($entity);
-                if (!$this->isAuditable($reflectionClass)) {
+                $reflObject = new ReflectionObject($entity);
+                if (!$this->isAuditable($reflObject)) {
                     continue;
                 }
 
@@ -105,18 +108,32 @@ final class AuditLog implements EventSubscriber
                         continue;
                     }
 
-                    // Ensure the property isn't ignored.
-                    $ignoreAttr = $reflectionClass->getProperty($changeField)->getAttributes(AuditIgnore::class);
-                    if (!empty($ignoreAttr)) {
-                        continue;
+                    if (
+                        is_array($fieldPrev) && is_array($fieldNow)
+                        && !array_is_list($fieldPrev) && !array_is_list($fieldNow)
+                    ) {
+                        $newFieldPrev = array_diff_assoc($fieldPrev, $fieldNow);
+                        $newFieldNow = array_diff_assoc($fieldNow, $fieldPrev);
+
+                        $fieldPrev = $newFieldPrev;
+                        $fieldNow = $newFieldNow;
                     }
 
-                    // Check if either field value is an object.
-                    if (is_object($fieldPrev) && $this->isEntity($em, $fieldPrev)) {
-                        $fieldPrev = $this->getIdentifier($fieldPrev);
-                    }
-                    if (is_object($fieldNow) && $this->isEntity($em, $fieldNow)) {
-                        $fieldNow = $this->getIdentifier($fieldNow);
+                    $reflProp = $reflObject->getProperty($changeField);
+
+                    $fieldPrev = $this->getAuditChange(
+                        $reflProp,
+                        $em,
+                        $fieldPrev
+                    );
+                    $fieldNow = $this->getAuditChange(
+                        $reflProp,
+                        $em,
+                        $fieldNow
+                    );
+
+                    if ($fieldPrev === null && $fieldNow === null) {
+                        continue;
                     }
 
                     $changes[$changeField] = [$fieldPrev, $fieldNow];
@@ -303,5 +320,40 @@ final class AuditLog implements EventSubscriber
         }
 
         return spl_object_hash($entity);
+    }
+
+    private function getAuditChange(
+        ReflectionProperty $reflProp,
+        EntityManagerInterface $em,
+        mixed $change
+    ): mixed {
+        // Ensure the property isn't ignored.
+        $ignoreAttr = $reflProp->getAttributes(AuditIgnore::class);
+        if (!empty($ignoreAttr)) {
+            return null;
+        }
+
+        // If the value is a Doctrine entity, return its identifier.
+        if (is_object($change) && $this->isEntity($em, $change)) {
+            return $this->getIdentifier($change);
+        }
+
+        // If the property directly has the `AuditRedact` property, return (REDACTED).
+        $redactAttr = $reflProp->getAttributes(AuditRedact::class);
+        if (!empty($redactAttr)) {
+            return '(REDACTED)';
+        }
+
+        // If the property specifies a custom audit formatter, use it.
+        $customizeAttr = $reflProp->getAttributes(AuditCustomize::class);
+        if (!empty($customizeAttr)) {
+            $customizeAttr = $customizeAttr[0];
+
+            /** @var AuditCustomize $customizeObj */
+            $customizeObj = $customizeAttr->newInstance();
+            return $customizeObj->getValue($change);
+        }
+
+        return $change;
     }
 }

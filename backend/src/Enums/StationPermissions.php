@@ -20,6 +20,7 @@ enum StationPermissions: string implements PermissionInterface
     case RemoteRelays = 'manage station remotes';
     case Media = 'manage station media';
     case DeleteMedia = 'delete station media';
+    case Sftp = 'manage station sftp users';
     case Automation = 'manage station automation';
     case WebHooks = 'manage station web hooks';
     case Podcasts = 'manage station podcasts';
@@ -38,6 +39,7 @@ enum StationPermissions: string implements PermissionInterface
             self::RemoteRelays => __('Manage Station Remote Relays'),
             self::Media => __('Manage Station Media'),
             self::DeleteMedia => __('Delete Station Media'),
+            self::Sftp => __('Manage Station SFTP Users'),
             self::Automation => __('Manage Station Automation'),
             self::WebHooks => __('Manage Station Web Hooks'),
             self::Podcasts => __('Manage Station Podcasts'),

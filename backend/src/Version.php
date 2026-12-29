@@ -26,7 +26,7 @@ use Throwable;
 final class Version
 {
     /** @var string The current latest stable version. */
-    public const STABLE_VERSION = '0.24.3';
+    public const STABLE_VERSION = '0.24.4';
 
     private string $repoDir;
 

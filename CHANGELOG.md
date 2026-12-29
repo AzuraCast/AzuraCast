@@ -7,6 +7,16 @@ release channel, you can take advantage of these new features and fixes.
 
 ## Code Quality/Technical Changes
 
+## Bug Fixes
+
+---
+
+# AzuraCast 0.24.4 (Dec 29, 2026)
+
+This release includes several important security fixes.
+
+## Code Quality/Technical Changes
+
 - Audit logs will more reliably track array values (i.e. frontend/backend config) and will redact secrets.
 
 - A new permission, "Manage Station SFTP Users", has been created that is separate from the "Manage Station Media" and

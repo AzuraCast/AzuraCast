@@ -166,13 +166,16 @@ final class StationWebhook implements
 
         // Keys from various webhook configs that should be redacted.
         $redactableKeys = [
-            'app_password',
-            'token',
-            'api_secret',
             'access_token',
             'apikey',
+            'api_secret',
+            'app_password',
+            'basic_auth_password',
+            'bot_id',
             'bot_token',
             'partner_key',
+            'token',
+            'webhook_url',
         ];
 
         $newValue = [];

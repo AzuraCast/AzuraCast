@@ -125,7 +125,8 @@ final class StationMount implements
     #[
         OA\Property(example: "https://radio.example.com:8000/radio.mp3"),
         ORM\Column(length: 255, nullable: true),
-        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL])
+        Serializer\Groups([EntityGroupsInterface::GROUP_GENERAL, EntityGroupsInterface::GROUP_ALL]),
+        AuditRedact
     ]
     public ?string $relay_url = null {
         set => $this->truncateNullableString($value);

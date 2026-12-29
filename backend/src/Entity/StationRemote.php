@@ -140,7 +140,8 @@ final class StationRemote implements
 
     #[
         ORM\Column(length: 255, nullable: false),
-        OA\Property(example: 'https://custom-url.example.com')
+        OA\Property(example: 'https://custom-url.example.com'),
+        AuditRedact
     ]
     public string $url = '' {
         set {

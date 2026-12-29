@@ -174,7 +174,10 @@ class StorageLocation implements Stringable, IdentifiableEntityInterface
         set => $this->truncateNullableString($value);
     }
 
-    #[ORM\Column(name: 'dropbox_refresh_token', length: 255, nullable: true)]
+    #[
+        ORM\Column(name: 'dropbox_refresh_token', length: 255, nullable: true),
+        AuditRedact
+    ]
     public ?string $dropboxRefreshToken = null {
         set => $this->truncateNullableString($value);
     }

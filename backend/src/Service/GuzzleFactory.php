@@ -51,8 +51,12 @@ final readonly class GuzzleFactory
                 $config = $config($defaultConfig);
             }
 
-            /** @var HandlerStack $handler */
-            $handler = $config['handler'] ?? HandlerStack::create();
+            $handler = $config['handler'] ?? null;
+            if ($handler instanceof HandlerStack) {
+                $handler = clone $handler;
+            } else {
+                $handler = HandlerStack::create();
+            }
 
             $handler->after(
                 'allow_redirects',

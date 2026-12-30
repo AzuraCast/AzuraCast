@@ -9,6 +9,14 @@ release channel, you can take advantage of these new features and fixes.
 
 ## Bug Fixes
 
+---
+
+# AzuraCast 0.24.5 (Dec 30, 2026)
+
+This release is intended solely to fix a major bug identified in 0.24.4.
+
+## Bug Fixes
+
 - Fixed a bug causing the "User URL filter" HTTP client to apply to internal API calls inside AzuraCast, causing Now
   Playing and other data to malfunction.
 

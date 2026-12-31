@@ -51,6 +51,13 @@ return [
         return new App\Service\GuzzleFactory(
             [
                 'handler' => $stack,
+                GuzzleHttp\RequestOptions::HEADERS => [
+                    'User-Agent' => sprintf(
+                        'GuzzleHttp/%s AzuraCast/%s',
+                        GuzzleHttp\ClientInterface::MAJOR_VERSION,
+                        App\Version::STABLE_VERSION
+                    ),
+                ],
                 GuzzleHttp\RequestOptions::HTTP_ERRORS => false,
                 GuzzleHttp\RequestOptions::TIMEOUT => 3.0,
             ]

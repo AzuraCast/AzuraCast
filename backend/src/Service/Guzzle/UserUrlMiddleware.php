@@ -62,7 +62,7 @@ final class UserUrlMiddleware
             // libcurl requires IPv6 addresses in CURLOPT_RESOLVE to be enclosed in brackets
             return ($ip instanceof IPv6)
                 ? '[' . $ip->humanReadable(false) . ']'
-                : $ip->humanReadable(false);
+                : $ip->humanReadable();
         }, $ips);
 
         // Syntax: HOST:PORT:ADDRESS[,ADDRESS]

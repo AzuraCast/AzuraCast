@@ -111,6 +111,17 @@
                         </template>
                     </form-group-checkbox>
 
+                    <form-group-field
+                        v-if="isAutoCueEnabled"
+                        id="edit_form_backend_config_auto_cue_max_age_days"
+                        class="col-md-6"
+                        :field="r$.backend_config.auto_cue_max_age_days"
+                        input-type="number"
+                        :input-attrs="{ min: '0' }"
+                        :label="$gettext('AutoCue Data Lifetime (Days)')"
+                        :description="$gettext('This specifies the number of days that computed AutoCue data is reused before a track is analyzed again. Tracks are always analyzed again if their file changes. Set to 0 for unlimited.')"
+                    />
+
                     <form-group-checkbox
                         v-if="!isAutoCueEnabled"
                         id="edit_form_backend_enable_replaygain_metadata"

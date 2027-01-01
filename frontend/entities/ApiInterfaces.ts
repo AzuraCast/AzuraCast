@@ -2530,6 +2530,11 @@ export interface StationBackendConfiguration {
     hls_is_default?: boolean;
     live_broadcast_text?: string;
     enable_auto_cue?: boolean;
+    /**
+     * The number of days computed AutoCue values are reused before the media is analyzed again, 0 for unlimited.
+     * @example 7
+     */
+    auto_cue_max_age_days?: number;
     write_playlists_to_liquidsoap?: boolean;
     share_encoders?: boolean;
     /** Custom Liquidsoap Configuration: Top Section */

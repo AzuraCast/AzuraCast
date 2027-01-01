@@ -9,8 +9,6 @@ use App\Utilities\Time;
 
 final class StationMediaComputedAutoCue extends AbstractArrayEntity
 {
-    private const int MAX_AGE_DAYS = 7;
-
     private const string LIQUIDSOAP_START_NEXT = 'start_next';
 
     public int $mtime = 0;
@@ -32,9 +30,9 @@ final class StationMediaComputedAutoCue extends AbstractArrayEntity
         ]);
     }
 
-    public function isValidFor(int $mtime): bool
+    public function isValidFor(int $mtime, int $maxAgeDays): bool
     {
-        return $this->isComputedFor($mtime) && !$this->isExpired();
+        return $this->isComputedFor($mtime) && !$this->isExpired($maxAgeDays);
     }
 
     public function isComputedFor(int $mtime): bool
@@ -57,8 +55,12 @@ final class StationMediaComputedAutoCue extends AbstractArrayEntity
         );
     }
 
-    private function isExpired(): bool
+    private function isExpired(int $maxAgeDays): bool
     {
-        return $this->computed_at <= Time::nowUtc()->subDays(self::MAX_AGE_DAYS)->getTimestamp();
+        if ($maxAgeDays === 0) {
+            return false;
+        }
+
+        return $this->computed_at <= Time::nowUtc()->subDays($maxAgeDays)->getTimestamp();
     }
 }

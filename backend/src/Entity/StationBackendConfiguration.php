@@ -350,6 +350,16 @@ final class StationBackendConfiguration extends AbstractArrayEntity
     #[OA\Property]
     public bool $enable_auto_cue = false;
 
+    protected const int DEFAULT_AUTO_CUE_MAX_AGE_DAYS = 7;
+
+    #[OA\Property(
+        description: 'The number of days computed AutoCue values are reused before the media is analyzed again, 0 for unlimited.',
+        example: 7
+    )]
+    public int $auto_cue_max_age_days = self::DEFAULT_AUTO_CUE_MAX_AGE_DAYS {
+        set (int|string|null $value) => Types::int($value, self::DEFAULT_AUTO_CUE_MAX_AGE_DAYS);
+    }
+
     #[OA\Property]
     public bool $write_playlists_to_liquidsoap = false;
 

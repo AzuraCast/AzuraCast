@@ -357,7 +357,7 @@ final class StationBackendConfiguration extends AbstractArrayEntity
         example: 7
     )]
     public int $auto_cue_max_age_days = self::DEFAULT_AUTO_CUE_MAX_AGE_DAYS {
-        set (int|string|null $value) => Types::int($value, self::DEFAULT_AUTO_CUE_MAX_AGE_DAYS);
+        set (int|string|null $value) => max(0, Types::int($value, self::DEFAULT_AUTO_CUE_MAX_AGE_DAYS));
     }
 
     #[OA\Property]

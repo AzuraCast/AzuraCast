@@ -50,11 +50,9 @@ final class EnforceSecurity extends AbstractMiddleware
             $response = $response->withHeader('Strict-Transport-Security', 'max-age=3600');
         }
 
-        // Opt out of FLoC
         $permissionsPolicies = [
             'autoplay=*', // Explicitly allow autoplay
             'fullscreen=*', // Explicitly allow fullscreen
-            'interest-cohort=()', // Disable FLoC tracking
         ];
 
         $response = $response->withHeader('Permissions-Policy', implode(', ', $permissionsPolicies));

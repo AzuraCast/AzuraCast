@@ -41,6 +41,7 @@ final class IpGeolocation
         /** @var class-string<IpGeolocator\IpGeolocatorInterface>[] $readers */
         $readers = [
             IpGeolocator\GeoLite::class,
+            IpGeolocator\IP2Location::class,
             IpGeolocator\DbIp::class,
         ];
 

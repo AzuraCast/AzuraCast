@@ -9,7 +9,7 @@
             role="status"
             aria-hidden="true"
         />
-        <strong>Loading...</strong>
+        <strong>{{ $gettext('Loading') }}...</strong>
     </div>
     <div
         v-if="!lazy || !loading"

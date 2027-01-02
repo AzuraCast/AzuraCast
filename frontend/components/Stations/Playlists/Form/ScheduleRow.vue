@@ -27,7 +27,7 @@
                     class="col-md-4"
                     :field="r$.start_time"
                     :label="$gettext('Start Time')"
-                    :description="$gettext('If the start and end times are the same, the playlist can play for 15 minutes from that time. For a single track, enable &quot;Only play one track at scheduled time&quot; on the Advanced tab.')"
+                    :description="strStartTime"
                 >
                     <template #default="{id, model, fieldClass}">
                         <playlist-time
@@ -189,6 +189,10 @@ const { r$ } = useAppScopedRegle(
 );
 
 const { $gettext } = useTranslate();
+
+const strStartTime = $gettext(
+    'If the start and end times are the same, the playlist can play for 15 minutes from that time. For a single track, enable "Only play one track at scheduled time" on the Advanced tab.',
+);
 
 const dayOptions = [
     { value: 1, text: $gettext("Monday") },

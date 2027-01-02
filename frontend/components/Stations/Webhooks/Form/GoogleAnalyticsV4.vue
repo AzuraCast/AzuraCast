@@ -9,7 +9,7 @@
                 class="col-md-6"
                 :field="r$.config.api_secret"
                 :label="$gettext('Measurement Protocol API Secret')"
-                :description="$gettext('This can be generated in the &quot;Events&quot; section for a measurement.')"
+                :description="strApiSecretDesc"
             />
 
             <form-group-field
@@ -17,7 +17,7 @@
                 class="col-md-6"
                 :field="r$.config.measurement_id"
                 :label="$gettext('Measurement ID')"
-                :description="$gettext('A unique identifier (i.e. &quot;G-A1B2C3D4&quot;) for this measurement stream.')"
+                :description="strMeasurementIdDesc"
             />
         </div>
     </tab>
@@ -36,6 +36,7 @@ import {
     WebhookRecordGoogleAnalyticsV4,
 } from "~/entities/Webhooks.ts";
 import { useFormTabClass } from "~/functions/useFormTabClass.ts";
+import { useTranslate } from "~/vendor/gettext.ts";
 import { useAppScopedRegle } from "~/vendor/regle.ts";
 
 defineProps<WebhookComponentProps>();
@@ -56,4 +57,14 @@ const { r$ } = useAppScopedRegle(
 );
 
 const tabClass = useFormTabClass(r$);
+
+const { $gettext } = useTranslate();
+
+const strApiSecretDesc = $gettext(
+    'This can be generated in the "Events" section for a measurement.',
+);
+
+const strMeasurementIdDesc = $gettext(
+    'A unique identifier (i.e. "G-A1B2C3D4") for this measurement stream.',
+);
 </script>

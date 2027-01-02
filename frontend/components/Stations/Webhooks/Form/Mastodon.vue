@@ -40,7 +40,7 @@
                 class="col-md-6"
                 :field="r$.config.instance_url"
                 :label="$gettext('Mastodon Instance URL')"
-                :description="$gettext('If your Mastodon username is &quot;@test@example.com&quot;, enter &quot;example.com&quot;.')"
+                :description="strInstanceUrlDesc"
             />
 
             <form-group-field
@@ -124,4 +124,8 @@ const visibilityOptions = computed(() => {
         },
     ];
 });
+
+const strInstanceUrlDesc = $gettext(
+    'If your Mastodon username is "@test@example.com", enter "example.com".',
+);
 </script>

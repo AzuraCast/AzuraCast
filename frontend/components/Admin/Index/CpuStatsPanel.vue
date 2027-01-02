@@ -138,6 +138,7 @@ import { upperFirst } from "es-toolkit";
 import { useTemplateRef } from "vue";
 import CpuStatsHelpModal from "~/components/Admin/Index/CpuStatsHelpModal.vue";
 import { ApiAdminServerStatsCpuStats } from "~/entities/ApiInterfaces.ts";
+import { useTranslate } from "~/vendor/gettext.ts";
 import IconIcInfo from "~icons/ic/baseline-info";
 
 defineProps<{
@@ -149,7 +150,10 @@ const showCpuStatsHelpModal = () => {
     $cpuStatsHelpModal.value?.create();
 };
 
-const formatCpuName = (cpuName: string) => upperFirst(cpuName);
+const { $gettext } = useTranslate();
+
+const formatCpuName = (cpuName: string) =>
+    cpuName === "total" ? $gettext("Total") : upperFirst(cpuName);
 
 const formatPercentageString = (value: string | number) => `${value}%`;
 </script>

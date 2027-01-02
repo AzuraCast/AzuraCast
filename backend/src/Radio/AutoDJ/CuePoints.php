@@ -69,9 +69,13 @@ final readonly class CuePoints
      */
     public static function getAnnotatedComputedValues(Station $station, StationMedia $media): array
     {
+        $backendConfig = $station->backend_config;
         $computedAutoCue = $media->computed_auto_cue;
 
-        return ($station->backend_config->enable_auto_cue && $computedAutoCue?->isValidFor($media->mtime))
+        return (
+            $backendConfig->enable_auto_cue
+            && $computedAutoCue?->isValidFor($media->mtime, $backendConfig->auto_cue_max_age_days)
+        )
             ? $computedAutoCue->values
             : [];
     }

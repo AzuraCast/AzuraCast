@@ -230,7 +230,7 @@ def azuracast.media_protocol(~rlog:_,~maxtime,arg) =
     if station_media_dir == "api" then
         timeout = 1000.0 * (maxtime - time())
 
-        j = json()
+        j = json.object()
         j.add("uri", arg)
 
         try
@@ -354,7 +354,7 @@ def azuracast.autocue(
                 )
             end
 
-            thread.run(fast=false, f)
+            thread.run(f)
         end
 
         autocue_result
@@ -532,7 +532,7 @@ def azuracast.live_connected(header) =
         )
     end
 
-    thread.run(fast=false, f)
+    thread.run(f)
 end
 
 def azuracast.live_disconnected() =
@@ -551,7 +551,7 @@ def azuracast.live_disconnected() =
         azuracast.live_dj_name := ""
     end
 
-    thread.run(fast=false, f)
+    thread.run(f)
 end
 
 #<-----
@@ -602,12 +602,10 @@ def azuracast.live_aware_crossfade_impl(old, new) =
         log.info(label="azuracast.crossfade", "Add crossfade...")
         add(normalize=false, [
             fade.in(
-                initial_metadata=new.metadata,
                 duration=settings.azuracast.default_fade(),
                 new.source
             ),
             fade.out(
-                initial_metadata=old.metadata,
                 duration=settings.azuracast.default_fade(),
                 old.source
             )
@@ -642,7 +640,7 @@ def azuracast.send_feedback(m) =
 
             feedback_meta = list.assoc.filter((fl), metadata.cover.remove(m))
 
-            j = json()
+            j = json.object()
             for item = list.iterator(feedback_meta) do
                 let (tag, value) = item
                 j.add(tag, value)

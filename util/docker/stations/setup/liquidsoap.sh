@@ -13,18 +13,18 @@ apt-get install -y --no-install-recommends \
 apt-get install -y --no-install-recommends ladspa-sdk
 
 # Per-architecture LS installs
-curl -fsSL https://repo.liquidsoap.info/setup.sh | sh -s -- --channel v2.5.0-rc2
+# curl -fsSL https://repo.liquidsoap.info/setup.sh | sh -s -- --channel v2.5.0-rc2
 
-apt-get install -y --no-install-recommends liquidsoap
+# apt-get install -y --no-install-recommends liquidsoap
 
-# ARCHITECTURE=amd64
-# if [[ "$(uname -m)" = "aarch64" ]]; then
-#   ARCHITECTURE=arm64
-# fi
-# wget -O /tmp/liquidsoap.deb "https://github.com/savonet/liquidsoap-release-assets/releases/download/rolling-release-v2.4.x/liquidsoap-ff8dd94_2.4.3-debian-trixie-ocaml4.14.2-1_${ARCHITECTURE}.deb"
-# dpkg -i /tmp/liquidsoap.deb
-# apt-get install -y -f --no-install-recommends
-# rm -f /tmp/liquidsoap.deb
+ARCHITECTURE=amd64
+if [[ "$(uname -m)" = "aarch64" ]]; then
+  ARCHITECTURE=arm64
+fi
+wget -O /tmp/liquidsoap.deb "https://github.com/savonet/liquidsoap-release-assets/releases/download/rolling-release-v2.5.x/liquidsoap_2.5.0.20270102005749.96fa213-debian-trixie-ocaml5.5.2-1_${ARCHITECTURE}.deb"
+dpkg -i /tmp/liquidsoap.deb
+apt-get install -y -f --no-install-recommends
+rm -f /tmp/liquidsoap.deb
 
 ln -s /usr/bin/liquidsoap /usr/local/bin/liquidsoap
 
